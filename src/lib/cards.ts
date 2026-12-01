@@ -154,18 +154,35 @@ export async function setPurchaseCategory(db: DB, userId: string, purchaseId: st
 
 /** Parcelas que vencem no mês (entram nos gastos do mês e nas categorias). */
 export async function monthCardSpend(db: DB, userId: string, from: string, to: string) {
-  const rows = await db.select({ cents: cardInstallments.amountCents, cat: cardPurchases.categoryKey, cardId: cardInstallments.cardId })
+  const rows = await db.select({ cents: cardInstallments.amountCents, cat: cardPurchases.categoryKey, cardId: cardInstallments.cardId, due: cardInstallments.dueDate })
     .from(cardInstallments).innerJoin(cardPurchases, eq(cardPurchases.id, cardInstallments.purchaseId))
     .where(and(eq(cardInstallments.userId, userId), gte(cardInstallments.dueDate, from), lte(cardInstallments.dueDate, to)));
+  // compra cancelada: as parcelas não pagas já foram apagadas; as que ficaram foram pagas e continuam contando
+  const ids = [...new Set(rows.map((r) => r.cardId))];
+  const pays = ids.length ? await db.select({ cardId: cardInvoicePayments.cardId, due: cardInvoicePayments.dueDate, paidAt: cardInvoicePayments.paidAt }).from(cardInvoicePayments)
+    .where(and(eq(cardInvoicePayments.userId, userId), inArray(cardInvoicePayments.cardId, ids), gte(cardInvoicePayments.dueDate, from), lte(cardInvoicePayments.dueDate, to))) : [];
+  const paidAt = new Map(pays.map((x) => [`${x.cardId}|${x.due}`, x.paidAt]));
   const byCategory: Record<string, number> = {};
+  const paidByCategory: Record<string, number> = {};
   const byCard: Record<string, number> = {};
-  let total = 0;
+  const inv = new Map<string, { cardId: string; dueDate: string; cents: number }>();
+  let total = 0, paidTotal = 0;
   for (const r of rows) {
+    const k = `${r.cardId}|${r.due}`;
     total += r.cents;
     byCategory[r.cat] = (byCategory[r.cat] ?? 0) + r.cents;
     byCard[r.cardId] = (byCard[r.cardId] ?? 0) + r.cents;
+    if (paidAt.has(k)) { paidTotal += r.cents; paidByCategory[r.cat] = (paidByCategory[r.cat] ?? 0) + r.cents; }
+    const cur = inv.get(k) ?? { cardId: r.cardId, dueDate: r.due, cents: 0 }; cur.cents += r.cents; inv.set(k, cur);
   }
-  return { total, byCategory, byCard };
+  // faturas do mês, com o nome do cartão e se já foram pagas
+  const invoices: { cardId: string; cardName: string; dueDate: string; cents: number; paid: boolean; paidAt: Date | null }[] = [];
+  if (inv.size) {
+    const cards = await db.select({ id: creditCards.id, name: creditCards.name }).from(creditCards).where(inArray(creditCards.id, ids));
+    for (const [k, v] of inv) invoices.push({ ...v, cardName: cards.find((c) => c.id === v.cardId)?.name ?? "Cartão", paid: paidAt.has(k), paidAt: paidAt.get(k) ?? null });
+    invoices.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }
+  return { total, byCategory, byCard, invoices, paidTotal, paidByCategory, unpaidTotal: total - paidTotal };
 }
 
 // ─────────────── Alterações ───────────────

@@ -158,7 +158,7 @@ export default async function MesesPage({ searchParams }: { searchParams: Promis
                 <b className={`num ${t.inc ? "text-good" : ""}`}>{t.inc ? "+ " : ""}{brl(t.cents)}</b>
               </div>
             )) : <p className="text-sm text-ink-3">Nenhum lançamento neste mês.</p>}
-            {detail.cardCents > 0 && <p className="mt-2 text-[13px] text-ink-3">Inclui {brl(detail.cardCents)} em parcelas de cartão que venceram no mês (veja em Cartões).</p>}
+            {detail.cardCents > 0 && <p className="mt-2 text-[13px] text-ink-3">Inclui {brl(detail.cardCents)} em faturas de cartão pagas (veja em Cartões).</p>}
           </div>
         )}
       </div>

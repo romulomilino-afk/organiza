@@ -422,8 +422,14 @@ function parseCard(raw: string, s: string, today: string): Out | null {
       ? `${x.name}: limite ${brl(x.limitCents)}, usado ${brl(x.usedCents ?? 0)}, disponível ${brl(Math.max(0, x.limitCents - (x.usedCents ?? 0)))}.`
       : `${x.name}: ainda não sei o limite. Diga “o limite do ${x.name} é 5.000”.`).join(" ") + " 💳", actions: [] };
   }
-  // pagar a fatura
-  if (/(paguei|pagar|quitei|ja paguei) (a |minha )?fatura|paguei o cartao/.test(s)) {
+  // pagar a fatura: "paguei a fatura", "o cartão foi pago", "paguei o Nubank", "o Itaú foi pago", "paguei os cartões"
+  const paidAll = /(paguei|quitei) (os |todos os |as |todas as )?(cartoes|faturas)|(os )?cartoes (ja )?(foram|estao|tao) pagos|(as )?faturas (ja )?(foram|estao|tao) pagas/.test(s);
+  const paidOne = /(paguei|pagar|quitei|ja paguei) (a |minha )?fatura|paguei (o |meu )?cartao|cartao (ja )?(foi|esta|ta) pago|fatura (ja )?(foi|esta|ta) paga/.test(s)
+    || (!!findCard(s) && /\b(paguei|quitei)\b|\b(foi|esta|ta) pag[oa]\b/.test(s) && !/\b(comprei|gastei|parcel)/.test(s));
+  if (paidAll && userCardsList.length) {
+    return { reply: `Pronto, marquei as faturas como pagas. ✅`, actions: userCardsList.map((c) => ({ type: "pay_invoice" as const, card: c.name })) };
+  }
+  if (paidOne) {
     if (!userCardsList.length) return null;
     const c = findCard(s) ?? (userCardsList.length === 1 ? userCardsList[0] : null);
     if (!c) return { reply: `De qual cartão? ${userCardsList.map((x) => x.name).join(" ou ")}?`, actions: [] };

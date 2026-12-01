@@ -103,7 +103,8 @@ test("no cartão: entra na fatura do cartão escolhido, no mês em que a fatura 
   b = await monthBudget(db, u.id, "2026-11-20");
   assert.equal(b.next.cardCents, 2190, "já está na fatura de dezembro");
   assert.equal(b.next.subscriptionsCents, 0, "e não conta de novo como assinatura");
-  assert.equal((await monthFinance(db, u.id, "2026-12-15")).byCategory.assinaturas, 2190);
+  // a fatura de dezembro só entra nos gastos quando é paga; antes, fica "a pagar"
+  assert.equal((await monthFinance(db, u.id, "2026-12-15")).cardUnpaidCents, 2190);
 });
 
 test("cartão removido volta a descontar da receita; assinatura antiga sem dia segue como reserva", async () => {

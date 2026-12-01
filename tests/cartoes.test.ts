@@ -66,12 +66,13 @@ test("compra parcelada: parcelas nas faturas, mês, fatura a pagar, pagamento e 
   const exp = await db.select().from(schema.expenses).where(eq(schema.expenses.userId, u.id));
   assert.equal(exp.length, 0, "compra no cartão não vira despesa solta");
 
-  // o mês de outubro conta só a 1ª parcela da TV (vence 10/10)
+  // o mês de outubro tem só a 1ª parcela da TV (vence 10/10), a pagar: ainda não entra nos gastos
   const fin = await monthFinance(db, u.id, "2026-10-05");
-  assert.equal(fin.cardCents, 30000);
-  assert.equal(fin.byCategory.compras, 30000);
-  // novembro: TV + celular + mercado
-  assert.equal((await monthFinance(db, u.id, "2026-11-15")).cardCents, 30000 + 15000 + 8000);
+  assert.equal(fin.cardUnpaidCents, 30000);
+  assert.equal(fin.cardCents, 0);
+  assert.equal(fin.byCategory.compras ?? 0, 0);
+  // novembro: TV + celular + mercado, a pagar
+  assert.equal((await monthFinance(db, u.id, "2026-11-15")).cardUnpaidCents, 30000 + 15000 + 8000);
 
   // dia 05/10: a fatura de 10/10 já fechou (dia 3) → "a pagar"; a de 10/11 está aberta
   let [ov] = await cardsOverview(db, u.id, "2026-10-05");
@@ -93,6 +94,9 @@ test("compra parcelada: parcelas nas faturas, mês, fatura a pagar, pagamento e 
   [ov] = await cardsOverview(db, u.id, "2026-10-09");
   assert.equal(ov.toPay, null);
   assert.equal(ov.purchases.find((p) => p.description === "TV")?.next, 2);
+  const paidOct = await monthFinance(db, u.id, "2026-10-09");
+  assert.equal(paidOct.cardCents, 30000, "paga: agora abate do saldo");
+  assert.equal(paidOct.cardUnpaidCents, 0);
   assert.equal((await unpaidInvoicesDue(db, u.id, "2026-10-09", "2026-11-30")).length, 0);
 
   // cancelar a TV: some das faturas não pagas, a paga continua
@@ -100,6 +104,7 @@ test("compra parcelada: parcelas nas faturas, mês, fatura a pagar, pagamento e 
   await run(u, "2026-10-09", { type: "cancel_card_purchase", id: tv.purchaseId });
   const left = (await inst(u.id)).filter((i) => i.purchaseId === tv.purchaseId);
   assert.deepEqual(left.map((i) => i.dueDate), ["2026-10-10"]);
+  assert.equal((await monthFinance(db, u.id, "2026-10-09")).cardCents, 30000, "a parcela já paga da compra cancelada continua no mês");
 });
 
 test("mudar o fechamento recalcula as parcelas não pagas; outra pessoa não mexe", async () => {

@@ -94,7 +94,7 @@ export async function buildContext(db: DB, user: User, access: Access, today: st
     cotacoes_hoje: cotacoes ? { ...cotacoes, data: fx!.day } : null,
     orcamento: budget ? {
       receita_do_mes: r2(budget.incomeCents), ja_recebido: r2(budget.receivedCents), receita_fixa_ainda_vai_cair: r2(budget.expectedIncomeCents),
-      ja_gasto_inclui_parcelas: r2(budget.spentCents), contas_a_pagar_no_mes: r2(budget.pendingBillsCents), fixos_que_ainda_vao_sair: r2(budget.fixedToComeCents), assinaturas: r2(budget.subscriptionsCents),
+      ja_gasto_inclui_faturas_pagas: r2(budget.spentCents), faturas_cartao_a_pagar_no_mes: r2(budget.cardUnpaidCents), contas_a_pagar_no_mes: r2(budget.pendingBillsCents), fixos_que_ainda_vao_sair: r2(budget.fixedToComeCents), assinaturas: r2(budget.subscriptionsCents),
       margem_do_mes: r2(budget.marginCents), folga_para_imprevistos: r2(budget.cushionCents), pode_gastar_sem_apertar: r2(budget.freeCents), por_dia: r2(budget.perDayCents), dias_restantes: budget.daysLeft,
       proximo_mes: { receita_fixa: r2(budget.next.incomeCents), fixos_e_contas: r2(budget.next.fixedOutCents), parcelas_cartao: r2(budget.next.cardCents), margem_prevista: r2(budget.next.marginCents) },
       tem_renda_cadastrada: budget.hasIncome,

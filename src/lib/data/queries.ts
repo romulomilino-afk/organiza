@@ -153,11 +153,13 @@ export async function monthFinance(db: DB, userId: string, today: string) {
     if (e.date === today) todayCents += v;
   }
   const incomeCents = inc.reduce((a, x) => a + x.amountCents, 0);
-  // parcelas de cartão que vencem neste mês entram nos gastos e nas categorias
+  // faturas de cartão que vencem neste mês: só entram nos gastos (e nas categorias) quando marcadas como pagas;
+  // as que faltam pagar ficam à parte (cardUnpaidCents) e o "Posso gastar?" já reserva esse valor
   const card = await monthCardSpend(db, userId, from, to);
-  expenseCents += card.total;
-  for (const [k, v] of Object.entries(card.byCategory)) byCategory[k] = (byCategory[k] ?? 0) + v;
-  return { from, to, expenses: exp, incomes: inc, byCategory, expenseCents, incomeCents, balanceCents: incomeCents - expenseCents, todayCents, cardCents: card.total, cardByCard: card.byCard };
+  const launchedCents = expenseCents;
+  expenseCents += card.paidTotal;
+  for (const [k, v] of Object.entries(card.paidByCategory)) byCategory[k] = (byCategory[k] ?? 0) + v;
+  return { from, to, expenses: exp, incomes: inc, byCategory, expenseCents, incomeCents, balanceCents: incomeCents - expenseCents, todayCents, cardCents: card.paidTotal, cardUnpaidCents: card.unpaidTotal, cardByCard: card.byCard, launchedCents, cardInvoices: card.invoices };
 }
 
 export async function recentMessages(db: DB, userId: string, conversationId: string, limit = 40) {

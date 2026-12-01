@@ -54,7 +54,8 @@ export async function monthBudget(db: DB, userId: string, today: string, tz = "A
     : s.cycle === "MONTHLY" ? s.amountCents : s.nextBilling && s.nextBilling >= from && s.nextBilling <= to ? s.amountCents : 0), 0);
 
   const incomeCents = fin.incomeCents + expectedIncomeCents;
-  const committedCents = fin.expenseCents + pendingBillsCents + fixedToComeCents + subscriptionsCents;
+  // a fatura do cartão que vence no mês e ainda não foi paga já está comprometida
+  const committedCents = fin.expenseCents + fin.cardUnpaidCents + pendingBillsCents + fixedToComeCents + subscriptionsCents;
   const marginCents = incomeCents - committedCents;
   const cushionCents = Math.round(incomeCents * CUSHION);
   const freeCents = Math.max(0, marginCents - cushionCents);
@@ -77,7 +78,7 @@ export async function monthBudget(db: DB, userId: string, today: string, tz = "A
   return {
     month: from, today, daysLeft,
     receivedCents: fin.incomeCents, expectedIncomeCents, incomeCents,
-    spentCents: fin.expenseCents, cardThisMonthCents: fin.cardCents, pendingBillsCents, fixedToComeCents, subscriptionsCents, committedCents,
+    spentCents: fin.expenseCents, cardThisMonthCents: fin.cardCents + fin.cardUnpaidCents, cardUnpaidCents: fin.cardUnpaidCents, pendingBillsCents, fixedToComeCents, subscriptionsCents, committedCents,
     marginCents, cushionCents, freeCents, perDayCents: Math.floor(freeCents / daysLeft),
     hasIncome: incomeCents > 0 || fixedIncome > 0,
     next: { month: n1, incomeCents: fixedIncome, fixedOutCents: fixedOut, cardCents: card2.total, subscriptionsCents: subsNext, marginCents: nextMargin, cushionCents: Math.round(fixedIncome * CUSHION) },

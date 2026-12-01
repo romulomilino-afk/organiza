@@ -46,8 +46,11 @@ export function computeAlerts(input: {
     const n = diffDays(today, f.dueDate);
     const k = `inv:${f.cardId}:${f.dueDate}`;
     const v = ` (${brl(f.totalCents)})`;
-    if (n < 0) out.push({ key: k, kind: "bill_late", icon: "💳", level: "bad", weight: 6, text: `A fatura do ${f.cardName} venceu ${n === -1 ? "ontem" : `há ${-n} dias`}${v}.` });
-    else if (n === 0) out.push({ key: `${k}:0`, kind: "bill_due", icon: "💳", level: "bad", weight: 5, text: `A fatura do ${f.cardName} vence hoje${v}.` });
+    const hint = ` Já pagou? Toque em Paguei ou diga “paguei o ${f.cardName}”.`;
+    // em aberto depois do vencimento: avisa no dia seguinte e de novo a cada 3 dias (até 30 dias), enquanto não for marcada como paga
+    if (n < 0) out.push({ key: `${k}:late:${-n === 1 ? 0 : Math.min(10, Math.floor(-n / 3))}`, kind: "bill_late", icon: "💳", level: "bad", weight: 6,
+      text: `A fatura do ${f.cardName} venceu ${n === -1 ? "ontem" : `há ${-n} dias`} e ainda está em aberto${v}.${hint}` });
+    else if (n === 0) out.push({ key: `${k}:0`, kind: "bill_due", icon: "💳", level: "bad", weight: 5, text: `A fatura do ${f.cardName} vence hoje${v}. Depois de pagar, toque em Paguei ou diga “paguei o ${f.cardName}”.` });
     else if (n <= 3) out.push({ key: `${k}:${n}`, kind: "bill_due", icon: "💳", level: "warn", weight: 4, text: `A fatura do ${f.cardName} vence ${n === 1 ? "amanhã" : `em ${n} dias`}${v}.` });
   }
 

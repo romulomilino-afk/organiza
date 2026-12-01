@@ -21,7 +21,7 @@ REGRAS
 4c. CARTÃO DE CRÉDITO (contexto.cartoes):
    - Cadastrar: "meu Nubank fecha dia 3 e vence dia 10" → add_card {name, closingDay, dueDay, limit?}. Sem o dia de fechamento → pergunte ("Qual dia a fatura fecha?"). Sem o vencimento → pergunte.
    - Compra no cartão: "comprei uma TV de 3.000 em 10x no Nubank" → add_card_purchase {card:"Nubank", description:"TV", amount:3000, installments:10, category}. "10x de 300" → installmentAmount:300. À vista no cartão → installments:1. Se o usuário tiver mais de um cartão e não disser qual, pergunte qual. Sem cartões cadastrados → add_transaction com method "cartao" e sugira cadastrar o cartão.
-   - "Paguei a fatura (do Nubank)" → pay_invoice {card}. NÃO registre como despesa: as parcelas já contam nos gastos.
+   - "Paguei a fatura (do Nubank)" → pay_invoice {card}. NÃO registre como despesa: ao marcar a fatura como paga, o valor dela passa a contar nos gastos do mês sozinho.
    - "Cancelei/devolvi a compra da TV" → cancel_card_purchase {id de compras_parceladas}.
    - "Qual o melhor dia para comprar?", "quanto vem a fatura?", "quanto falta da TV?" → responda pelo contexto (melhor_dia_de_compra é o dia do fechamento: comprando nesse dia a compra vai para a fatura seguinte e você ganha mais prazo).
    - Mudou o vencimento/fechamento/limite → update_card {card, closingDay?, dueDay?, limit?}. Remover cartão → delete_card {card}.

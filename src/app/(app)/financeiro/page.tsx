@@ -102,16 +102,24 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
         <div className="card">
           <div className="grid grid-cols-2 gap-3">
             <div><div className="text-[13px] font-semibold text-ink-3">Receitas</div><div className="num font-display text-[26px] font-semibold text-good">{brl(fin.incomeCents)}</div></div>
-            <div><div className="text-[13px] font-semibold text-ink-3">Despesas</div><div className="num font-display text-[26px] font-semibold">{brl(fin.expenseCents)}</div></div>
+            <div><div className="text-[13px] font-semibold text-ink-3">Despesas</div><div className="num font-display text-[26px] font-semibold">{brl(fin.expenseCents)}</div>
+              {fin.cardCents > 0 && <div className="text-[12px] leading-snug text-ink-3">{brl(fin.launchedCents)} lançados + {brl(fin.cardCents)} de faturas pagas</div>}</div>
           </div>
           <div className="mt-3 border-t border-line pt-3">
             <div className="text-[13px] font-semibold text-ink-3">Saldo</div>
             <div className={`num font-display text-[26px] font-semibold ${fin.balanceCents < 0 ? "text-bad" : ""}`}>{brl(fin.balanceCents)}</div>
           </div>
-          {fin.cardCents > 0 && (
-            <Link href="/financeiro/cartoes" className="mt-3 flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm">
-              <span>💳 Parcelas de cartão que vencem este mês</span><b className="num">{brl(fin.cardCents)}</b>
-            </Link>
+          {fin.cardInvoices.length > 0 && (
+            <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+              <div className="mb-1 text-[13px] font-semibold text-ink-3">💳 Faturas do cartão deste mês</div>
+              {fin.cardInvoices.map((f) => (
+                <div key={f.cardId + f.dueDate} className="flex items-center justify-between gap-2 py-1">
+                  <span className="min-w-0">{f.cardName} · vence {fmtShort(f.dueDate)} · {f.paid ? <span className="font-semibold text-good">paga ✓</span> : "a pagar"}</span>
+                  <span className="flex items-center gap-2"><b className="num">{brl(f.cents)}</b>{!f.paid && <SmallButton action={payInvoiceAction.bind(null, f.cardId, f.dueDate)}>Paguei</SmallButton>}</span>
+                </div>
+              ))}
+              <div className="mt-1 text-[12px] text-ink-3">A fatura só sai do seu saldo quando você marca como paga (aqui ou dizendo à Nina “paguei o cartão”). Até lá, o “Posso gastar?” já separa esse valor.</div>
+            </div>
           )}
         </div>
 
@@ -279,6 +287,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
               <div className="col-span-2 h-2 overflow-hidden rounded-full bg-surface-2"><i className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(3, (v / maxC) * 100)}%` }} /></div>
             </div>
           )) : <Empty>Sem despesas este mês. Diga “gastei 45 reais no almoço”.</Empty>}
+          {fin.cardCents > 0 && cats.length > 0 && <p className="mt-2 text-[13px] text-ink-3">Inclui {brl(fin.cardCents)} de faturas do cartão já pagas (veja em Cartões).</p>}
         </div>
 
         <div className="card">
@@ -326,6 +335,16 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
 
         <div className="card">
           <div className="eyebrow mb-2">Lançamentos do mês</div>
+          {fin.cardInvoices.filter((f) => f.paid).map((f) => (
+            <Link key={"inv" + f.cardId + f.dueDate} href="/financeiro/cartoes" className="row">
+              <span className="text-xl">💳</span>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">Fatura {f.cardName}</div>
+                <div className="text-[13px] text-ink-3">{f.paidAt ? `paga ${relDay(todayIn(user.timezone, f.paidAt), today)}` : "paga"} · vencimento {fmtShort(f.dueDate)}</div>
+              </div>
+              <span className="num whitespace-nowrap font-semibold">− {brl(f.cents)}</span>
+            </Link>
+          ))}
           {tx.length ? tx.map((t) => (
             <div key={t.kind + t.id} className="row">
               <span className="text-xl">{category(t.cat).emoji}</span>
@@ -336,7 +355,7 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
               <span className={`num whitespace-nowrap font-semibold ${t.kind === "income" ? "text-good" : ""}`}>{t.kind === "income" ? "+" : "−"} {brl(t.cents)}</span>
               <XButton action={(t.kind === "income" ? deleteIncome : deleteExpense).bind(null, t.id)} label={`Apagar ${t.desc}`} />
             </div>
-          )) : <Empty>Nada registrado ainda.</Empty>}
+          )) : fin.cardInvoices.some((f) => f.paid) ? null : <Empty>Nada registrado ainda.</Empty>}
         </div>
 
         {subs.length > 0 && (

@@ -67,8 +67,10 @@ test("tênis de 900 em 10x no Itaú: entra em Compras, por cartão e no mês", a
   assert.equal(await setPurchaseCategory(db, u.id, tenis.purchaseId, "lazer"), true);
   const [again] = (await cardsOverview(db, u.id, "2026-11-11")).filter((c) => c.card.name === "Itaú");
   assert.deepEqual(again.unpaidByCategory, [{ key: "lazer", cents: 90000 }, { key: "saude", cents: 12000 }]);
+  const [itauCard] = await db.select().from(schema.creditCards).where(eq(schema.creditCards.name, "Itaú"));
+  await db.insert(schema.cardInvoicePayments).values({ userId: u.id, cardId: itauCard.id, dueDate: "2026-12-10", amountCents: 1 });
   const dez = await monthFinance(db, u.id, "2026-12-15");
-  assert.equal(dez.byCategory.lazer, 9000);
+  assert.equal(dez.byCategory.lazer, 9000, "fatura paga entra no mês com a categoria nova");
 
   // outra pessoa não consegue mexer na compra
   const other = await mk("outro-cat@x.com");
