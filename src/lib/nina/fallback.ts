@@ -29,6 +29,15 @@ export function parseDate(text: string, today: string): string | null {
     if (!m[3] && d < today) d = `${y + 1}${d.slice(4)}`;
     return d;
   }
+  // "20 de janeiro", "dia 5 de março de 2027"
+  const MES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  m = s.match(new RegExp(`\\b(?:dia )?(\\d{1,2}) de (${MES.join("|")})(?: de (\\d{4}))?\\b`));
+  if (m) {
+    const mo = MES.indexOf(m[2]) + 1; let y = m[3] ? Number(m[3]) : Number(today.slice(0, 4));
+    let d = `${y}-${pad(mo)}-${pad(Math.min(31, Number(m[1])))}`;
+    if (!m[3] && d < today) { y += 1; d = `${y}-${pad(mo)}-${pad(Number(m[1]))}`; }
+    return d;
+  }
   m = s.match(/\bdia (\d{1,2})\b/);
   if (m) {
     let d = dateInMonth(today, Number(m[1]));
@@ -89,7 +98,7 @@ const APPOINTMENT = /(medic[oa]|dentista|reuniao|consulta|exame|oficina|cabeleir
 
 function stripDateWords(s: string) {
   // \b não entende acentos ("amanhã"), então usamos limites por espaço/pontuação
-  return s.replace(/(?<=^|[\s,])(amanh[ãa]|hoje|depois de amanh[ãa]|dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d{2,4})?|(à|a)s?\s*\d{1,2}(h\d{0,2}|:\d{2})?|\d{1,2}h\d{0,2}|(na |no )?(segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)(-feira)?)(?=$|[\s,.!?])/gi, "")
+  return s.replace(/(?<=^|[\s,])(amanh[ãa]|hoje|depois de amanh[ãa]|(dia )?\d{1,2} de (janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)( de \d{4})?|dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d{2,4})?|(à|a)s?\s*\d{1,2}(h\d{0,2}|:\d{2})?|\d{1,2}h\d{0,2}|(na |no )?(segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)(-feira)?)(?=$|[\s,.!?])/gi, "")
     .replace(/\s{2,}/g, " ").trim();
 }
 

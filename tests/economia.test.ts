@@ -37,3 +37,11 @@ test("compara os dois últimos meses e sugere metas", async () => {
   assert.match(c, /Alimentação: até R\$\s400,00 por mês \(−R\$\s150,00\)/);
   assert.match(c, /Guardar 10% do que entra \(R\$\s300,00\)/);
 });
+
+test("data com nome do mês: “dia 20 de janeiro”", async () => {
+  const { parseDate } = await import("../src/lib/nina/fallback");
+  assert.equal(parseDate("me lembra de pagar o IPVA dia 20 de janeiro", "2026-12-01"), "2027-01-20");
+  assert.equal(parseDate("consulta 5 de março de 2027", "2026-12-01"), "2027-03-05");
+  assert.equal(parseDate("aniversário 15 de dezembro", "2026-12-01"), "2026-12-15");
+  assert.equal(parseDate("dia 20", "2026-12-01"), "2026-12-20");
+});
