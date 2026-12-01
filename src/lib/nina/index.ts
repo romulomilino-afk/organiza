@@ -10,7 +10,8 @@ import type { DB } from "@/db";
 import { messages, usageCounters, type User } from "@/db/schema";
 import { buildContext } from "./context";
 import { callNina, chooseModels, llmEnabled, type Turn } from "./llm";
-import { fallbackNina } from "./fallback";
+import { fallbackNina, SAVINGS_RE } from "./fallback";
+import { savingsAdvice } from "../months";
 import { parseNinaOutput, type Action, type Suggestion } from "./actions";
 import { executeActions, type Card } from "./executor";
 import { ACTION_FEATURE, hasFeature, PLANS, type PlanId } from "../plans";
@@ -113,7 +114,9 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
     const benefits = (await benefitsOverview(db, user.id, today)).map((b) => ({ name: b.card.name, kind: b.card.kind, balanceCents: b.balanceCents, perDayCents: b.perDayCents, nextCredit: b.nextCredit, monthlyCents: b.card.monthlyCents, creditDay: b.card.creditDay }));
     const rates = currencyInText(text) || /cota[cç][aã]o|convert/i.test(text) ? await getRates(db, today) : null;
     const budget = /\b(posso|consigo|da pra|dá pra|quanto).{0,30}(gastar|comprar)/i.test(text) && hasFeature(plan, "financeiro") ? await monthBudget(db, user.id, today, user.timezone) : null;
-    out = parseNinaOutput(fallbackNina(text, today, { lastAssistant: lastA?.content, lastUser: lastU?.content }, { family: !!access.household?.active, categories: cats.list, cards, benefits, budget, financeEnabled: hasFeature(plan, "financeiro"), currency: (isCurrency(user.currency) ? user.currency : "BRL"), rates }));
+    const wantsSavings = SAVINGS_RE.test(text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+    const savings = wantsSavings && hasFeature(plan, "financeiro") ? await savingsAdvice(db, user.id, today, (k) => { const c = cats.get(k); return { name: c.name, emoji: c.emoji }; }) : undefined;
+    out = parseNinaOutput(fallbackNina(text, today, { lastAssistant: lastA?.content, lastUser: lastU?.content }, { family: !!access.household?.active, categories: cats.list, cards, benefits, budget, financeEnabled: hasFeature(plan, "financeiro"), currency: (isCurrency(user.currency) ? user.currency : "BRL"), rates, savings: wantsSavings ? savings ?? null : undefined }));
   }
 
   const { allowed, note } = gateByPlan(plan, out.actions, !!access.trial && !access.trial.active);

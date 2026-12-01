@@ -120,3 +120,41 @@ export async function recentMonthsForNina(db: DB, userId: string, today: string,
     categorias_maior_para_menor: Object.entries(s.byCategory).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c, v]) => ({ categoria: c, total: v / 100 })),
   }));
 }
+
+/** Categorias que dá para cortar (casa, saúde e educação ficam de fora das sugestões de corte). */
+const CUTTABLE = new Set(["lazer", "compras", "alimentacao", "assinaturas", "transporte", "outros", "mercado", "delivery", "beleza"]);
+
+/**
+ * “O que preciso economizar?” sem IA: compara o último mês fechado com o anterior, por categoria,
+ * e sugere metas para os próximos meses. Devolve null quando não há dois meses com gastos.
+ */
+export async function savingsAdvice(db: DB, userId: string, today: string, nameOf: (k: string) => { name: string; emoji: string }) {
+  const b = prevMonthKey(monthKey(today)), a = prevMonthKey(b);
+  const [A, B] = await Promise.all([monthSummary(db, userId, a), monthSummary(db, userId, b)]);
+  if (!A.expenseCents || !B.expenseCents) return null;
+  const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const keys = new Set([...Object.keys(A.byCategory), ...Object.keys(B.byCategory)]);
+  const diffs = [...keys].map((k) => ({ k, a: A.byCategory[k] ?? 0, b: B.byCategory[k] ?? 0, d: (B.byCategory[k] ?? 0) - (A.byCategory[k] ?? 0) }));
+  const saved = diffs.filter((x) => x.d < 0).sort((x, y) => x.d - y.d).slice(0, 3);
+  const grew = diffs.filter((x) => x.d > 0).sort((x, y) => y.d - x.d).slice(0, 3);
+  const total = B.expenseCents - A.expenseCents;
+  const lab = (k: string) => `${nameOf(k).emoji} ${nameOf(k).name}`;
+  const lines: string[] = [];
+  lines.push(`Comparei ${monthLabel(b)} com ${monthLabel(a)}: você gastou ${brl(Math.abs(total))} a ${total <= 0 ? "menos" : "mais"} (${brl(B.expenseCents)} contra ${brl(A.expenseCents)}).`);
+  if (saved.length) lines.push(`\n✅ Onde você economizou:\n${saved.map((x) => `• ${lab(x.k)}: −${brl(-x.d)}`).join("\n")}`);
+  if (grew.length) lines.push(`\n⚠️ Onde subiu:\n${grew.map((x) => `• ${lab(x.k)}: +${brl(x.d)}`).join("\n")}`);
+  // metas: nas categorias que dá para cortar, voltar ao menor valor dos dois meses (ou −15% se não subiu)
+  const goals = diffs.filter((x) => CUTTABLE.has(x.k) && x.b > 0).map((x) => {
+    const target = x.d > 0 ? x.a : Math.floor((x.b * 0.85) / 1000) * 1000; // metas redondas (de 10 em 10 reais)
+    return { ...x, target, cut: x.b - target };
+  }).filter((x) => x.cut >= 1000).sort((x, y) => y.cut - x.cut).slice(0, 3);
+  if (goals.length) {
+    const sum = goals.reduce((s, x) => s + x.cut, 0);
+    lines.push(`\n🎯 Para os próximos meses:\n${goals.map((x) => `• ${lab(x.k)}: até ${brl(x.target)} por mês (−${brl(x.cut)})`).join("\n")}`);
+    lines.push(`\nSe seguir essas metas, sobram uns ${brl(sum)} a mais por mês, ${brl(sum * 12)} em um ano. 💚`);
+  }
+  const income = B.incomeCents;
+  if (income > 0) lines.push(`Guardar 10% do que entra (${brl(Math.round(income * 0.1))}) por mês já monta uma boa reserva.`);
+  lines.push(`Veja mês a mês na aba Meses, em Dinheiro.`);
+  return lines.join("\n").replace(/\n\n\n/g, "\n\n");
+}

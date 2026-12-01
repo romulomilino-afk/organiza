@@ -15,6 +15,8 @@ type Out = { reply: string; actions: Record<string, unknown>[]; suggestion?: Rec
 const pad = (n: number) => String(n).padStart(2, "0");
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
+export const SAVINGS_RE = /economiz|onde (eu )?(posso|devo|preciso) cortar|cortar (os |meus )?gastos|o que (eu )?(preciso|devo|posso) (economizar|cortar|reduzir)|compar\w* (os |meus )?(gastos|meses)|com o mes (passado|anterior)|gastei mais (que|do que) (o |no )?mes/;
+
 export function parseDate(text: string, today: string): string | null {
   const s = norm(text);
   if (/depois de amanha/.test(s)) return addDays(today, 2);
@@ -109,7 +111,7 @@ function matchUserCat(s: string, kind: "EXPENSE" | "INCOME"): UserCat | null {
 const catName = (key: string) => userCats.find((c) => c.key === key)?.name ?? CAT_NAME[key] ?? "Outros";
 
 export function fallbackNina(text: string, today: string, history: { lastUser?: string; lastAssistant?: string } = {},
-  opts: { family?: boolean; categories?: UserCat[]; cards?: UserCard[]; benefits?: UserBenefit[]; budget?: Budget | null; financeEnabled?: boolean; currency?: Currency; rates?: Rates | null } = {}): Out {
+  opts: { family?: boolean; categories?: UserCat[]; cards?: UserCard[]; benefits?: UserBenefit[]; budget?: Budget | null; financeEnabled?: boolean; currency?: Currency; rates?: Rates | null; savings?: string | null } = {}): Out {
   const sN = norm(text);
   // trocar a moeda em que a Nina trabalha: "trabalha em dólar", "muda minha moeda para euro"
   const swap = currencySwitch(text, sN, opts.currency ?? "BRL", history);
@@ -117,6 +119,11 @@ export function fallbackNina(text: string, today: string, history: { lastUser?: 
   // conversão: "quanto é 100 dólares em reais?", "cotação do euro"
   const conv = convertQuestion(text, sN, opts.currency ?? "BRL", opts.rates ?? null);
   if (conv) return conv;
+  // "O que preciso economizar?" / "compara com o mês passado" — comparação dos meses e metas
+  if (opts.savings !== undefined && SAVINGS_RE.test(sN)) {
+    if (opts.financeEnabled === false) return { reply: "Comparar meses e montar metas de economia faz parte do plano Premium. 💡", actions: [] };
+    return { reply: opts.savings ?? "Ainda não tenho dois meses com gastos para comparar. Continue me contando os gastos e no mês que vem eu te mostro onde economizar. 💚", actions: [] };
+  }
   // "Posso gastar?" — pergunta respondida com o orçamento do mês
   if (/\b(posso|consigo|da pra|da para)\b.{0,30}\b(gastar|comprar)\b|quanto (eu )?posso gastar|quanto (da|sobra) (pra|para) gastar/.test(sN)) {
     if (opts.financeEnabled === false) return { reply: "O “Posso gastar?” faz parte do plano Premium: eu analiso renda, contas, fixos, cartão e assinaturas para te dizer quanto sobra. 💡", actions: [] };
