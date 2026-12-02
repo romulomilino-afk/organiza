@@ -664,10 +664,14 @@ function parseClause(text: string, today: string, history: { lastUser?: string; 
     const nm = raw.match(/(conta de [a-zà-ú]+|internet|aluguel|condom[íi]nio|seguro|cart[ãa]o|iptu|ipva)/i)?.[1]
       ?? (util ? `Conta de ${{ luz: "luz", energia: "luz", agua: "água", gas: "gás" }[util]}` : "Conta");
     const dd = s.match(/todo dia (\d{1,2})/);
-    if (dd) return { reply: `Anotei: ${cap(nm)} vence todo dia ${dd[1]}. Te aviso antes. 🔔`, actions: [
-      { type: "add_bill", name: cap(nm), dueDay: Number(dd[1]), recurring: true, amount: val ?? undefined },
+    // valor sem "R$": "aluguel de 800 vence todo dia 10" (ignora o dia e as datas)
+    const plain = stripDateWords(raw).replace(/(\d)\.(\d{3})/g, "$1$2").match(/\b(\d+(?:,\d{1,2})?)\b/);
+    const amt = val ?? (plain ? Number(plain[1].replace(",", ".")) || undefined : undefined);
+    const vtxt = amt ? ` (${brl(toCents(amt))})` : "";
+    if (dd) return { reply: `Anotei: ${cap(nm)}${vtxt} vence todo dia ${dd[1]}. Te aviso antes. 🔔`, actions: [
+      { type: "add_bill", name: cap(nm), dueDay: Number(dd[1]), recurring: true, amount: amt },
       { type: "remember", fact: `${cap(nm)} vence todo dia ${dd[1]}` }] };
-    if (date) return { reply: `Anotei ${cap(nm).toLowerCase()} para ${relDay(date, today).toLowerCase()}. 🔔`, actions: [{ type: "add_bill", name: cap(nm), dueDate: date, recurring: false, amount: val ?? undefined }] };
+    if (date) return { reply: `Anotei ${cap(nm).toLowerCase()}${vtxt} para ${relDay(date, today).toLowerCase()}. 🔔`, actions: [{ type: "add_bill", name: cap(nm), dueDate: date, recurring: false, amount: amt }] };
     if (/mes que vem|semana que vem/.test(s)) return { reply: `Qual dia vence ${nm.toLowerCase()}?`, actions: [] };
   }
 

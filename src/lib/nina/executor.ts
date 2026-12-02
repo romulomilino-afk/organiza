@@ -14,6 +14,7 @@ import { benefitBalance, BENEFIT_KIND, kindOf, nextCreditDate, pickBenefit, setB
 
 const normName = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 import type { Action } from "./actions";
+import { monthLabel } from "../months";
 import { addDays, addMonths, cap, dateInMonth, fmtBR, fmtLong, relDay } from "../dates";
 import { brl, CURRENCIES, isCurrency, METHOD_LABEL, toCents, withCurrency, type Currency } from "../money";
 import { changeCurrency, convert, getRates, rate } from "../fx";
@@ -186,12 +187,19 @@ async function runOne(db: DB, access: Access, today: string, a: Action, created:
       const catKey = uc.resolve(a.category, a.name, a.kind === "income" ? "INCOME" : "EXPENSE");
       const [it] = await db.insert(recurringItems).values({ userId, kind, name: cap(a.name), amountCents, dayOfMonth: a.day, categoryKey: catKey }).returning();
       await ensureRecurringBills(db, userId, today, access.timezone);
+      // receita fixa cadastrada depois do dia de receber: o deste mês já caiu, então já entra nas receitas do mês
+      let already = false;
+      const thisMonth = dateInMonth(today, a.day);
+      if (kind === "INCOME" && thisMonth < today) {
+        const [has] = await db.select({ id: income.id }).from(income).where(and(eq(income.recurringItemId, it.id), eq(income.date, thisMonth))).limit(1);
+        if (!has) { await db.insert(income).values({ userId, amountCents, description: it.name, categoryKey: catKey, date: thisMonth, recurringItemId: it.id }); already = true; }
+      }
       const next = nextFixedDate(today, a.day);
       const cat = uc.get(catKey);
       const label = kind === "INCOME" ? "Receita fixa" : kind === "EXPENSE" ? "Despesa fixa" : "Conta fixa";
       const how = kind === "BILL" ? "Te aviso para pagar" : kind === "INCOME" ? "Entra sozinha nas receitas" : "Lança sozinha nas despesas";
       return { icon: kind === "INCOME" ? "💵" : "🔁", title: `${it.name} · ${brl(amountCents)}`,
-        lines: [`${label} · todo dia ${a.day} · ${cat.emoji} ${cat.name}`, `${how} · próximo: ${next === today ? "hoje" : fmtBR(next)}`] };
+        lines: [`${label} · todo dia ${a.day} · ${cat.emoji} ${cat.name}`, ...(already ? [`O de ${monthLabel(thisMonth.slice(0, 7))} já entrou nas receitas`] : []), `${how} · próximo: ${next === today ? "hoje" : fmtBR(next)}`] };
     }
     case "update_fixed": {
       const patch: Partial<typeof recurringItems.$inferInsert> = {};
