@@ -14,7 +14,7 @@ import { usageSummary } from "@/lib/usage";
 
 const FEATURES: Record<PlanId, string[]> = {
   FREE: ["50 conversas com a Nina por mês", "Agenda e lembretes", "Tarefas", "Lista de compras"],
-  PREMIUM: ["Conversas praticamente ilimitadas", "Financeiro: gastos, contas e saldo", "Memória da Nina", "Falar por áudio", "Documentos, garantias e assinaturas", "Nina no WhatsApp"],
+  PREMIUM: ["Conversas praticamente ilimitadas", "Financeiro: gastos, contas e saldo", "Memória da Nina", "Falar por áudio", "Documentos, garantias e assinaturas", "Avisos antes das contas vencerem"],
   FAMILY: ["Tudo do Premium", "Até 5 pessoas", "Agenda e tarefas compartilhadas", "Lista de compras da família", "Financeiro compartilhado (opcional)"],
 };
 

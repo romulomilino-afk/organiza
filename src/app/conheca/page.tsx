@@ -16,7 +16,7 @@ const hasPoster = existsSync(pub(POSTER));
 
 export const metadata: Metadata = {
   title: "Meu Organiza · Você fala. A gente organiza.",
-  description: "Organize seu dinheiro, suas contas, sua agenda e a casa só conversando com a Nina, por texto, áudio ou WhatsApp. Teste grátis por 7 dias.",
+  description: "Organize seu dinheiro, suas contas, sua agenda e a casa só conversando com a Nina, por texto ou áudio. Teste grátis por 7 dias, sem cartão.",
 };
 
 const G = "#17624F", Y = "#F2C75C", N = "#0F2A22", C = "#F6F5F0", T = "#14231E", B = "#44504B", M = "#C9DBD3";
@@ -46,12 +46,12 @@ const BENEFITS = [
   { t: "Casa e compras", p: "Lista do mercado sempre em dia, compras de rotina que voltam sozinhas e a casa toda organizada.", d: "M3 4h2l2.5 11h11L21 8H6.5M9 19h.01M17 19h.01" },
   { t: "A família junta", p: "Até 5 pessoas dividindo lista de compras, agenda e, se quiserem, os gastos da casa.", d: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5h8c3 0 6 2 6 5" },
   { t: "Documentos guardados", p: "CNH, comprovantes e garantias guardados com segurança, com aviso antes de vencer.", d: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" },
-  { t: "Nina no WhatsApp", p: "Mande mensagem ou áudio para a Nina direto do WhatsApp, sem abrir o app.", d: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" },
+  { t: "Fale em vez de digitar", p: "Mande um áudio do seu jeito: “gastei 45 no almoço”. A Nina entende e anota na hora.", d: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" },
 ];
 
 const PLAN_FEATURES: Record<"FREE" | "PREMIUM" | "FAMILY", string[]> = {
   FREE: ["50 conversas com a Nina por mês", "Agenda e lembretes", "Tarefas", "Lista de compras"],
-  PREMIUM: ["Conversas praticamente ilimitadas", "Dinheiro, cartões e “Posso gastar?”", "Falar por áudio", "Documentos e garantias", "Nina no WhatsApp"],
+  PREMIUM: ["Conversas praticamente ilimitadas", "Dinheiro, cartões e “Posso gastar?”", "Falar por áudio", "Documentos e garantias", "Avisos antes das contas vencerem"],
   FAMILY: ["Tudo do Premium", "Até 5 pessoas", "Agenda e compras da família", "Gastos da casa compartilhados (opcional)"],
 };
 
@@ -91,7 +91,7 @@ export default function ConhecaPage() {
             <div className="flex flex-col gap-6">
               <p className="text-[14px] font-bold uppercase tracking-[3px]" style={{ color: Y }}>Seu assistente pessoal com IA</p>
               <h1 className="font-display text-[44px] font-extrabold leading-[1.02] sm:text-[64px]">Você fala.<br /><span style={{ color: Y }}>A gente organiza.</span></h1>
-              <p className="max-w-xl text-[19px] leading-relaxed" style={{ color: M }}>Conte para a Nina o que gastou, o que precisa pagar e o que tem para fazer. Ela organiza seu dinheiro, suas contas e seu dia, por texto, áudio ou WhatsApp.</p>
+              <p className="max-w-xl text-[19px] leading-relaxed" style={{ color: M }}>Conte para a Nina o que gastou, o que precisa pagar e o que tem para fazer. Ela organiza seu dinheiro, suas contas e seu dia, por texto ou áudio.</p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/cadastro" className="rounded-2xl px-7 py-4 text-[17px] font-bold" style={{ background: Y, color: N }}>Testar 7 dias grátis</Link>
                 <a href={hasVideo ? "#video" : "#como-funciona"} className="rounded-2xl border px-7 py-4 text-[17px] font-semibold" style={{ borderColor: "rgba(246,245,240,.35)", color: C }}>{hasVideo ? "▶ Ver o vídeo" : "Ver como funciona"}</a>

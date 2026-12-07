@@ -13,7 +13,7 @@ export default async function DeleteAccountPage() {
         <p className="mt-2 text-ink-2">Ao excluir a conta do Organiza, apagamos de forma definitiva:</p>
       </div>
       <ul className="card flex list-disc flex-col gap-1.5 pl-9 text-[15px]">
-        <li>seus dados de cadastro (nome, e-mail, senha e telefone do WhatsApp);</li>
+        <li>seus dados de cadastro (nome, e-mail e senha);</li>
         <li>gastos, receitas, fixos, categorias, cartões e parcelas;</li>
         <li>tarefas, agenda, lembretes, prazos e listas de compras;</li>
         <li>documentos e arquivos guardados;</li>

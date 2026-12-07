@@ -78,10 +78,9 @@ export default async function ConfigPage() {
           </form>
         </div>
 
-        <div className="card flex flex-col gap-2">
+        {whatsappEnabled() && <div className="card flex flex-col gap-2">
           <div className="eyebrow">WhatsApp</div>
-          {!whatsappEnabled() ? <p className="text-sm text-ink-2">A Nina no WhatsApp ainda não foi configurada neste servidor.</p>
-            : !hasFeature(plan, "whatsapp") ? <p className="text-sm text-ink-2">Converse com a Nina pelo WhatsApp no plano Premium. <Link href="/planos" className="font-semibold text-accent">Ver planos</Link></p>
+          {!hasFeature(plan, "whatsapp") ? <p className="text-sm text-ink-2">Converse com a Nina pelo WhatsApp no plano Premium. <Link href="/planos" className="font-semibold text-accent">Ver planos</Link></p>
             : user.phone ? (
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[15px]">✅ Conectado: <b className="num">+{user.phone}</b></p>
@@ -91,7 +90,7 @@ export default async function ConfigPage() {
               <p className="text-sm text-ink-2">Mande mensagens e áudios para a Nina direto do WhatsApp.</p>
               <WhatsAppLink number={process.env.WHATSAPP_DISPLAY_NUMBER ?? null} />
             </>)}
-        </div>
+        </div>}
 
         {hasFeature(plan, "memoria") && (
           <div className="card">

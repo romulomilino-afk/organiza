@@ -43,7 +43,7 @@ export function TrialBanner({ access, timezone, cardTrial = null, canTrial = fal
   if (access.plan !== "FREE") return null;
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-bad-soft px-4 py-3 text-[14px]">
-      <p><b>Seu teste grátis acabou.</b> O financeiro, os cartões, o áudio, os documentos e a Nina no WhatsApp estão bloqueados. Seus dados continuam guardados.</p>
+      <p><b>Seu teste grátis acabou.</b> O financeiro, os cartões, o áudio e os documentos estão bloqueados. Seus dados continuam guardados.</p>
       <Link href="/planos" className="btn w-fit text-[14px]">{canTrial ? "Testar 7 dias grátis com cartão" : `Assinar a partir de ${brl(PLANS.PREMIUM.priceCents, "BRL")}/mês`}</Link>
     </div>
   );
