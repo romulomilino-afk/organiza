@@ -94,3 +94,13 @@ export function computeAlerts(input: {
 
   return out.sort((a, b) => b.weight - a.weight);
 }
+
+/** Avisos do teste grátis sem cartão: na véspera do fim e no dia em que acaba. */
+export function trialAlerts(today: string, endDay: string | null, ended: boolean, priceText: string): Alert[] {
+  if (!endDay) return [];
+  if (!ended && endDay === addDays(today, 1)) return [{ key: `trial:end1:${endDay}`, kind: "trial", icon: "🎁", level: "warn", weight: 7,
+    text: `Seu teste grátis acaba amanhã. Assine o Premium por ${priceText}/mês e a Nina continua cuidando do seu dinheiro.` }];
+  if (ended && today <= addDays(endDay, 2)) return [{ key: `trial:ended:${endDay}`, kind: "trial", icon: "🔒", level: "bad", weight: 7,
+    text: `Seu teste grátis acabou. Seus dados continuam guardados: assine o Premium por ${priceText}/mês para a Nina voltar a cuidar do seu dinheiro.` }];
+  return [];
+}

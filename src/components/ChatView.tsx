@@ -26,14 +26,25 @@ function TrialInvite() {
   );
 }
 
-export function ChatView({ initial, name, canVoice, invite = false }: { initial: ChatMessage[]; name: string; canVoice: boolean; invite?: boolean }) {
+/** Fim do teste sem cartão: convite para assinar, com os dados guardados. */
+function SubscribeInvite() {
+  return (
+    <div className="self-stretch rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3.5">
+      <p className="text-[15px] font-semibold">💚 Continue com a Nina cuidando do seu dinheiro</p>
+      <p className="mt-1 text-[14px] text-ink-2">Premium por R$ 19,90/mês, uns R$ 0,66 por dia. Tudo o que você cadastrou continua guardado. Pague no Pix e libera na hora; cancele quando quiser.</p>
+      <Link href="/planos" className="btn mt-3 flex w-full justify-center">Assinar</Link>
+    </div>
+  );
+}
+
+export function ChatView({ initial, name, canVoice, invite = false }: { initial: ChatMessage[]; name: string; canVoice: boolean; invite?: boolean | "trial" | "subscribe" }) {
   const { messages, busy, error, setError, send, answer } = useNina(initial);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, busy]);
   // convite: depois de algumas mensagens, ou logo que a pessoa pede algo do Premium
   const userMsgs = messages.filter((m) => m.role === "USER").length;
   const lastNina = [...messages].reverse().find((m) => m.role === "ASSISTANT");
-  const showInvite = invite && !busy && (userMsgs >= INVITE_AFTER || !!lastNina?.content.includes("plano Premium"));
+  const showInvite = invite && !busy && (userMsgs >= INVITE_AFTER || !!lastNina?.content.includes("plano Premium") || !!lastNina?.content.includes("teste grátis acabou"));
 
   return (
     <>
@@ -54,7 +65,7 @@ export function ChatView({ initial, name, canVoice, invite = false }: { initial:
           </div>
         )}
         {messages.map((m) => <Bubble key={m.id} m={m} onAnswer={answer} />)}
-        {showInvite && <TrialInvite />}
+        {showInvite && (invite === "subscribe" ? <SubscribeInvite /> : <TrialInvite />)}
         {busy && <div className="self-start rounded-[18px] rounded-bl-md border border-line bg-surface px-3.5 py-3"><Typing /></div>}
         {error && <p role="alert" className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">{error}</p>}
         <div ref={end} className="h-24" />

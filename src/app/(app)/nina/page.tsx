@@ -16,7 +16,8 @@ export default async function NinaPage() {
   const msgs = (await recentMessages(db, user.id, conv, 60)).map(toChatMessage);
   const ai = llmEnabled();
   // conta no Grátis que ainda pode testar: convite para o teste dentro da conversa
-  const invite = access.plan === "FREE" && access.plan === access.ownPlan && (await trialEligible(db, user.id));
+  const solo = access.plan === "FREE" && access.plan === access.ownPlan;
+  const invite = !solo ? false : access.trial && !access.trial.active ? "subscribe" as const : (await trialEligible(db, user.id)) ? "trial" as const : false;
   return (
     <>
       <PageHeader title="Nina" subtitle="Sua assistente de organização"

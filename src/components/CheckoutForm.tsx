@@ -10,21 +10,22 @@ type Method = "CREDIT_CARD" | "PIX" | "PIX_YEARLY";
  * Cartão: o cliente informa CPF, celular, endereço e cartão lá. Pix: pedimos nome e CPF aqui (o Asaas exige) e o
  * cliente paga pelo QR Code ou copia e cola. O CPF vai direto para o Asaas; o Meu Organiza não guarda.
  */
-export function CheckoutForm({ plan, label, monthly, yearly, yearlyPerMonth, name, trialUntil = null }: {
-  plan: "PREMIUM" | "FAMILY"; label: string; monthly: string; yearly: string; yearlyPerMonth: string; name?: string | null; trialUntil?: string | null;
+export function CheckoutForm({ plan, label, monthly, yearly, yearlyPerMonth, name, trialUntil = null, perDay }: {
+  plan: "PREMIUM" | "FAMILY"; label: string; monthly: string; yearly: string; yearlyPerMonth: string; name?: string | null; trialUntil?: string | null; perDay?: string;
 }) {
   const [state, action, pending] = useActionState<CheckoutState, FormData>(checkoutAction, undefined);
   const [open, setOpen] = useState(false);
-  const [method, setMethod] = useState<Method>("CREDIT_CARD");
+  // sem teste com cartão, o Pix vem primeiro: é o jeito que mais gente conclui o pagamento
+  const [method, setMethod] = useState<Method>(trialUntil ? "CREDIT_CARD" : "PIX");
   if (!open) return <button className="btn w-full" onClick={() => setOpen(true)}>{label}</button>;
 
-  const opts: { id: Method; title: string; price: string; text: string; tag?: string }[] = [
-    trialUntil
+  type Opt = { id: Method; title: string; price: string; text: string; tag?: string };
+  const card: Opt = trialUntil
       ? { id: "CREDIT_CARD", title: "💳 Cartão de crédito", price: `${monthly}/mês`, tag: "7 dias grátis", text: `Use tudo de graça por 7 dias. A primeira cobrança só acontece em ${trialUntil}; cancele antes e não paga nada.` }
-      : { id: "CREDIT_CARD", title: "💳 Cartão de crédito", price: `${monthly}/mês`, text: "Cobrança automática todo mês. Você não precisa lembrar de pagar." },
-    { id: "PIX", title: "⚡ Pix mensal", price: `${monthly}/mês`, text: `Todo mês chega um Pix para pagar (QR Code ou copia e cola). O app avisa antes de vencer.${trialUntil ? " Sem teste grátis: o primeiro Pix é pago na hora." : ""}` },
-    { id: "PIX_YEARLY", title: "🎁 Pix anual", price: `${yearly}/ano`, text: `Paga uma vez e fica tranquilo o ano todo. Sai por ${yearlyPerMonth}/mês.${trialUntil ? " Sem teste grátis." : ""}`, tag: "10% off" },
-  ];
+      : { id: "CREDIT_CARD", title: "💳 Cartão de crédito", price: `${monthly}/mês`, text: "Cobrança automática todo mês. Você não precisa lembrar de pagar." };
+  const pixM: Opt = { id: "PIX", title: "⚡ Pix mensal", price: `${monthly}/mês`, tag: trialUntil ? undefined : "mais rápido", text: `Pague agora pelo app do banco e libera na hora.${perDay ? ` Uns ${perDay} por dia.` : ""} Todo mês chega um Pix novo, e o app avisa antes de vencer.${trialUntil ? " Sem teste grátis: o primeiro Pix é pago na hora." : ""}` };
+  const pixY: Opt = { id: "PIX_YEARLY", title: "🎁 Pix anual", price: `${yearly}/ano`, text: `Paga uma vez e fica tranquilo o ano todo. Sai por ${yearlyPerMonth}/mês.${trialUntil ? " Sem teste grátis." : ""}`, tag: "10% off" };
+  const opts: Opt[] = trialUntil ? [card, pixM, pixY] : [pixM, card, pixY];
   const pix = method !== "CREDIT_CARD";
 
   return (

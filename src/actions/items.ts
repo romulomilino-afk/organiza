@@ -151,6 +151,15 @@ export async function completeOnboarding(input: { name: string; focus: string[];
   refresh();
 }
 
+/** Primeiro uso guiado: monta o mês com salário, contas fixas e gastos de hoje. */
+export async function setupFirstMonthAction(input: import("@/lib/first-month").FirstMonthInput) {
+  const u = await requireUser();
+  const { setupFirstMonth } = await import("@/lib/first-month");
+  const r = await setupFirstMonth(getDb(), u, input);
+  refresh();
+  return r;
+}
+
 export async function updateName(form: FormData) {
   const u = await requireUser();
   const name = z.string().trim().min(1).max(80).safeParse(form.get("name"));

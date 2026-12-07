@@ -31,18 +31,18 @@ test("cadastro novo não ganha mais teste automático: o teste agora é com cart
   assert.equal(a.trial, null);
 });
 
-test("conta antiga ainda no teste sem cartão continua com tudo liberado até o fim", async () => {
+test("teste sem cartão (cadastro): Premium liberado até o fim", async () => {
   assert.equal(TRIAL_DAYS, 7);
   const [u] = await db.insert(schema.users).values({ email: "antigo@x.com", name: "Antigo", onboarded: true, trialEndsAt: new Date(Date.now() + 7 * DAY) }).returning();
   await ensureUserSetup(db, u.id);
   const a = await getAccess(db, u);
-  assert.equal(a.plan, "FAMILY");
+  assert.equal(a.plan, "PREMIUM");
   assert.equal(a.trial?.active, true);
   assert.equal(a.trial?.daysLeft, 7);
   const r = await handleMessage(db, u, "gastei 45 reais no almoço");
   const gastos = await db.select().from(schema.expenses).where(eq(schema.expenses.userId, u.id));
   assert.equal(gastos.length, 1, r.assistant.content);
-  await createHousehold(db, u, "Casa"); // família liberada no teste
+  await assert.rejects(() => createHousehold(db, u, "Casa")); // família continua sendo do plano Família
 });
 
 test("acabou o teste: volta para o Grátis e a Nina pede para assinar", async () => {

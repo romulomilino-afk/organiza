@@ -18,6 +18,7 @@ import { completeDeadlineAction } from "@/actions/watch";
 import { HomeNina } from "@/components/HomeNina";
 import { CheckButton, SmallButton, XButton } from "@/components/ui";
 import { IconUser } from "@/components/icons";
+import { starterProgress } from "@/lib/usage";
 
 function greeting(tz: string) {
   const h = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: tz, hour: "2-digit", hour12: false }).format(new Date()));
@@ -50,6 +51,9 @@ export default async function HomePage() {
     showFinance ? monthBudget(db, user.id, today, user.timezone) : Promise.resolve(null),
   ]);
   const health = budget ? await healthFor(db, user.id, today, budget, await reserveBalance(db, user.id)) : null;
+  // primeiros passos: aparece nas primeiras semanas até a pessoa completar tudo
+  const newbie = Date.now() - new Date(user.createdAt).getTime() < 30 * 86_400_000;
+  const starter = showFinance && newbie ? await starterProgress(db, user.id) : null;
   const first = user.name?.split(" ")[0] || "você";
   const reds = pend.filter((p) => p.color === "red").length;
 
@@ -62,6 +66,29 @@ export default async function HomePage() {
         </div>
         <Link href="/config" aria-label="Minha conta" className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface text-ink-2"><IconUser className="h-5 w-5" /></Link>
       </header>
+
+      {starter && starter.done < starter.steps.length && (
+        <section className="card mt-4 border-accent/40 bg-accent-soft" aria-labelledby="passos">
+          <div className="flex items-baseline justify-between">
+            <h2 id="passos" className="text-xl font-semibold">Seu mês em 4 passos</h2>
+            <span className="text-[13px] font-semibold text-accent">{starter.done} de {starter.steps.length}</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(6, (starter.done / starter.steps.length) * 100)}%` }} /></div>
+          <p className="mt-2 text-[14px] text-ink-2">{starter.done === 0 ? "Em 2 minutos a Nina monta o seu mês. É só conversar com ela." : starter.done >= 3 ? "Falta só um! 💪" : "Muito bem! Continue assim."}</p>
+          <div className="mt-1 flex flex-col">
+            {starter.steps.map((s) => (
+              <Link key={s.key} href="/nina" className="row items-center">
+                <span className={`grid h-7 w-7 flex-none place-items-center rounded-full text-[14px] font-bold ${s.done ? "bg-accent text-accent-ink" : "border-2 border-accent/40 text-accent"}`}>{s.done ? "✓" : ""}</span>
+                <div className="min-w-0 flex-1">
+                  <div className={`font-medium leading-snug ${s.done ? "text-ink-3 line-through" : ""}`}>{s.title}</div>
+                  {!s.done && <div className="text-[13px] text-ink-3">Diga para a Nina: {s.hint}</div>}
+                </div>
+                {!s.done && <span className="text-[14px] font-semibold text-accent">Fazer</span>}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="card mt-4" aria-labelledby="hoje">
         <div className="mb-1 flex items-baseline justify-between">

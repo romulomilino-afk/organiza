@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { AppError, route, tooMany } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
-import { defaultPlan } from "@/lib/plans";
+import { defaultPlan, newTrialEnd } from "@/lib/plans";
 import { ensureUserSetup } from "@/lib/data/user-setup";
 import { log } from "@/lib/logger";
 import { requestContext, sendMetaEvent } from "@/lib/meta";
@@ -30,7 +30,7 @@ export const POST = route("register", async (req: Request) => {
   if (exists) throw new AppError(409, "Já existe uma conta com esse e-mail. Entre com ele.", "email_taken");
 
   const passwordHash = await bcrypt.hash(password, 12);
-  const [u] = await db.insert(users).values({ name, email, passwordHash, plan: defaultPlan() }).returning({ id: users.id });
+  const [u] = await db.insert(users).values({ name, email, passwordHash, plan: defaultPlan(), trialEndsAt: defaultPlan() === "FREE" ? newTrialEnd() : null }).returning({ id: users.id });
   await ensureUserSetup(db, u.id);
   log.info("auth.user_created", { userId: u.id, method: "password" });
   // anúncios: cadastro (o navegador manda o mesmo evento com este id)

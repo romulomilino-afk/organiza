@@ -13,7 +13,9 @@ import { ensureRoutines, openDeadlines } from "./watch";
 import { withCurrency } from "./money";
 import type { DB } from "@/db";
 import { notifications, pushSubscriptions, reminders, userPreferences, users, type User } from "@/db/schema";
-import { computeAlerts, type Alert } from "./data/alerts";
+import { computeAlerts, trialAlerts, type Alert } from "./data/alerts";
+import { PLANS } from "./plans";
+import { brl } from "./money";
 import { ensureRecurringBills, expiringItems, occurrences, openReminders, openTasks, pendingBills, shoppingOpen } from "./data/queries";
 import { getAccess } from "./access";
 import { addDays, nowTimeIn, todayIn } from "./dates";
@@ -29,7 +31,7 @@ const WINDOW_FROM: Record<string, string> = {
 const URL_FOR: Record<string, string> = {
   deadline_soon: "/pendencias", deadline_late: "/pendencias",
   event_tomorrow: "/agenda", event_soon: "/agenda", bill_due: "/financeiro", bill_late: "/financeiro", task_late: "/agenda?tab=tarefas",
-  shopping_stale: "/casa", reminder: "/agenda", document_expiring: "/casa?tab=documentos", document_expired: "/casa?tab=documentos", warranty_expiring: "/casa?tab=garantias",
+  trial: "/planos", shopping_stale: "/casa", reminder: "/agenda", document_expiring: "/casa?tab=documentos", document_expired: "/casa?tab=documentos", warranty_expiring: "/casa?tab=garantias",
 };
 
 export function inQuietHours(now: string, start = "22:00", end = "07:00"): boolean {
@@ -97,6 +99,7 @@ async function notifyUserInner(db: DB, user: User, nowDate: Date): Promise<numbe
   ]);
   const uniqueEvents = [...new Map(occ.map((o) => [o.event.id, o.event])).values()];
   const alerts = computeAlerts({ today, tz, events: uniqueEvents, bills, tasks: tks, shopping: shop, reminders: rems.filter((r) => !r.time), docs: exp.docs, warranties: exp.wars, invoices: await unpaidInvoicesDue(db, user.id, today, addDays(today, 3)), deadlines: await openDeadlines(db, user.id, addDays(today, 366)) });
+  if (user.plan === "FREE" && user.trialEndsAt) alerts.push(...trialAlerts(today, todayIn(tz, user.trialEndsAt), nowDate >= user.trialEndsAt, brl(PLANS.PREMIUM.priceCents, "BRL")));
   const timedReminders = rems.filter((r) => r.date === today && r.time && !r.sentAt).map((r) => ({ id: r.id, text: r.text, time: r.time! }));
   const eventsToday = occ.filter((o) => o.day === today).map((o) => ({ id: o.event.id, title: o.event.title, time: o.event.time }));
 

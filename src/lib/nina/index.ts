@@ -60,7 +60,7 @@ function gateByPlan(plan: PlanId, actions: Action[], trialEnded = false) {
     else if (a.type !== "remember") blocked = true;
   }
   const msg = trialEnded
-    ? "Seu teste grátis acabou, e essa parte (financeiro, documentos e mais) agora faz parte dos planos Premium e Família. Assine em Planos para continuar."
+    ? "Seu teste grátis acabou, mas seus dados continuam guardados. Para eu continuar cuidando do seu dinheiro, assine o Premium por R$ 19,90/mês (uns R$ 0,66 por dia): toque em “Assinar” aqui embaixo. 💚"
     : "Cuidar do seu dinheiro (salário, gastos, contas, cartões e o “Posso gastar?”) faz parte do plano Premium. Dá para testar 7 dias grátis com tudo liberado: toque em “Testar grátis” aqui embaixo. 💚";
   return { allowed, note: blocked ? msg : "" };
 }

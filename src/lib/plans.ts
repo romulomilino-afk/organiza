@@ -54,9 +54,14 @@ export function defaultPlan(): PlanId {
   return p === "PREMIUM" || p === "FAMILY" ? p : "FREE";
 }
 
-/** Teste grátis: quem está no Grátis usa tudo (como no plano Família) durante os primeiros dias. */
+/** Teste grátis sem cartão: quem se cadastra usa o Premium inteiro nos primeiros 7 dias. */
 export const TRIAL_DAYS = 7;
-export const TRIAL_PLAN: PlanId = "FAMILY";
+export const TRIAL_PLAN: PlanId = "PREMIUM";
+
+/** Fim do teste de quem está se cadastrando agora. */
+export function newTrialEnd(now = new Date()): Date {
+  return new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
+}
 
 export type Trial = { endsAt: Date; daysLeft: number; active: boolean };
 

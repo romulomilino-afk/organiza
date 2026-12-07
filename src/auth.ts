@@ -10,7 +10,7 @@ import { authConfig } from "./auth.config";
 import { getDb } from "./db";
 import { users, accounts, sessions, verificationTokens } from "./db/schema";
 import { rateLimit } from "./lib/rate-limit";
-import { defaultPlan } from "./lib/plans";
+import { defaultPlan, newTrialEnd } from "./lib/plans";
 import { log } from "./lib/logger";
 
 const credentialsSchema = z.object({
@@ -59,7 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
     events: {
       async createUser({ user }) {
         // usuários criados via Google recebem o plano padrão do ambiente
-        if (user.id) await db.update(users).set({ plan: defaultPlan() }).where(eq(users.id, user.id));
+        if (user.id) await db.update(users).set({ plan: defaultPlan(), trialEndsAt: defaultPlan() === "FREE" ? newTrialEnd() : null }).where(eq(users.id, user.id));
         log.info("auth.user_created", { userId: user.id, method: "oauth" });
         if (user.id) await sendMetaEvent({ name: "CompleteRegistration", eventId: `lead-${user.id}`, userId: user.id, email: user.email });
       },

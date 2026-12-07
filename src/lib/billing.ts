@@ -90,6 +90,9 @@ export const CARD_TRIAL_DAYS = 7;
 
 /** Pode ganhar o teste grátis? Só quem nunca teve assinatura paga nem teste com cartão. */
 export async function trialEligible(db: DB, userId: string): Promise<boolean> {
+  // quem já teve o teste sem cartão (no cadastro) não ganha outro teste: a assinatura cobra na hora
+  const [u] = await db.select({ t: users.trialEndsAt }).from(users).where(eq(users.id, userId)).limit(1);
+  if (u?.t) return false;
   const [used] = await db.select({ id: billingSubscriptions.id }).from(billingSubscriptions)
     .where(and(eq(billingSubscriptions.userId, userId), sql`((${billingSubscriptions.trialEndsAt} is not null and ${billingSubscriptions.status} <> 'PENDING') or ${billingSubscriptions.currentPeriodEnd} is not null)`))
     .limit(1);

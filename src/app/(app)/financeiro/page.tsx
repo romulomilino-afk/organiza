@@ -26,7 +26,7 @@ import { addFixed, cancelFixed } from "@/actions/fixed";
 import { deleteExpense, deleteIncome, payBill } from "@/actions/items";
 import { Empty, PageHeader, SmallButton, XButton } from "@/components/ui";
 
-export default async function FinanceiroPage({ searchParams }: { searchParams: Promise<{ valor?: string; parcelas?: string; cv?: string; de?: string; para?: string }> }) {
+export default async function FinanceiroPage({ searchParams }: { searchParams: Promise<{ valor?: string; parcelas?: string; cv?: string; de?: string; para?: string; bemvindo?: string }> }) {
   const sp = await searchParams;
   const { user, access } = await requirePageAccess();
   if (!hasFeature(access.plan, "financeiro")) {
@@ -78,6 +78,14 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
       <PageHeader title="Dinheiro" subtitle={`Este mês · ${MESES[Number(today.slice(5, 7)) - 1]}`} />
       <FinanceTabs active="resumo" />
       <div className="flex flex-col gap-3">
+        {sp.bemvindo && (
+          <div className="card flex flex-col gap-2 border-accent/40 bg-accent-soft">
+            <b className="font-display text-xl">🎉 Pronto, seu mês está montado!</b>
+            <p className="text-[15px] text-ink-2">Aqui você vê quanto entrou, quanto saiu e quanto ainda dá pra gastar. As contas fixas aparecem em “Contas a pagar”, e a Nina te avisa antes de cada uma vencer.</p>
+            <p className="text-[15px] text-ink-2">Daqui pra frente, é só contar para a Nina: <b>“gastei 30 no almoço”</b>.</p>
+            <Link href="/nina" className="btn mt-1 flex w-full justify-center">Falar com a Nina</Link>
+          </div>
+        )}
         {closing && (
           <div className={`card flex flex-col gap-3 ${closing.resultCents > 0 ? "bg-accent-soft" : "bg-bad-soft"}`}>
             <div>
