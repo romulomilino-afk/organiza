@@ -1,5 +1,5 @@
 /** Tipos compartilhados entre servidor e interface (sem dependências de servidor). */
-export type Card = { icon: string; title: string; lines: string[] };
+export type Card = { icon: string; title: string; lines: string[]; link?: { href: string; label: string } };
 
 export type ChatMessage = {
   id: string;
@@ -7,6 +7,7 @@ export type ChatMessage = {
   content: string;
   cards: Card[];
   suggestion: { text: string; yes: string; no: string } | null;
+  pending?: boolean; // a Nina ainda está preparando esta resposta (o app consulta de novo)
   createdAt: string;
 };
 

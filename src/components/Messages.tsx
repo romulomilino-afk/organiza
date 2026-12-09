@@ -11,12 +11,17 @@ export function NinaReply({ m, onAnswer, compact = false }: { m: ChatMessage; on
     <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">
       {!compact && <span className="mb-0.5 block text-xs font-bold text-accent">Nina</span>}
       {m.content}
+      {m.pending && <span className="mt-1.5 block"><Typing /></span>}
       {m.cards.length > 0 && (
         <div className="mt-2.5 flex flex-col gap-1.5">
           {m.cards.map((c, i) => (
             <div key={i} className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
               <b className="block font-display text-[15px] font-semibold">{c.icon} {c.title}</b>
               {c.lines.map((l, j) => <span key={j} className="block text-ink-2">{l}</span>)}
+              {c.link && /^https:\/\//.test(c.link.href) && (
+                <a href={c.link.href} target="_blank" rel="noopener noreferrer nofollow sponsored"
+                  className="mt-1.5 inline-block rounded-full bg-accent px-3 py-1 text-[13px] font-semibold text-accent-ink">{c.link.label} ↗</a>
+              )}
             </div>
           ))}
         </div>

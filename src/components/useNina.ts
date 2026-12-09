@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ChatMessage, ChatResponse, SuggestionResponse } from "@/lib/nina/types";
 
@@ -44,6 +44,23 @@ export function useNina(initial: ChatMessage[] = []) {
     setMessages((m) => [...m, ...data.messages]);
     router.refresh();
   }, [router, send]);
+
+  // respostas que a Nina ainda está preparando (ex.: pesquisa de preços): consulta a cada 3 s
+  const pendingIds = messages.filter((m) => m.pending).map((m) => m.id).join(",");
+  useEffect(() => {
+    if (!pendingIds) return;
+    let stop = false;
+    const tick = async () => {
+      for (const id of pendingIds.split(",")) {
+        const res = await fetch(`/api/chat/message/${id}`, { cache: "no-store" }).catch(() => null);
+        if (!res?.ok || stop) continue;
+        const m = (await res.json()) as ChatMessage;
+        if (!m.pending) setMessages((all) => all.map((x) => (x.id === id ? m : x)));
+      }
+    };
+    const t = setInterval(tick, 3000);
+    return () => { stop = true; clearInterval(t); };
+  }, [pendingIds]);
 
   return { messages, busy, error, setError, send, answer };
 }

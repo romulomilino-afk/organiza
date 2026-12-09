@@ -26,6 +26,7 @@ import { monthKey, todayIn } from "../dates";
 import { AppError } from "../errors";
 import { getAccess, type Access } from "../access";
 import { log } from "../logger";
+import { createPriceSearch, priceTurn, SEARCHING, startPriceSearch } from "../prices";
 
 import type { ChatMessage } from "./types";
 export type { ChatMessage };
@@ -35,6 +36,7 @@ export function toChatMessage(m: typeof messages.$inferSelect): ChatMessage {
   return {
     id: m.id, role: m.role, content: m.content, cards: (m.cards as Card[] | null) ?? [],
     suggestion: sg ? { text: sg.text, yes: sg.yes, no: sg.no } : null,
+    ...(m.pending ? { pending: true } : {}),
     createdAt: m.createdAt.toISOString(),
   };
 }
@@ -86,6 +88,29 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
   history.reverse();
 
   const [userMsg] = await db.insert(messages).values({ conversationId, userId: user.id, role: "USER", source, content: text }).returning();
+
+  // comparação de preços: responde na hora com “pesquisando…” e a pesquisa roda em segundo plano
+  const trialEnded = !!access.trial && !access.trial.active;
+  const price = await priceTurn(db, user, text, {
+    lastAssistant: [...history].reverse().find((m) => m.role === "ASSISTANT")?.content,
+    lastUser: [...history].reverse().find((m) => m.role === "USER")?.content,
+    financeOk: hasFeature(plan, "financeiro"),
+    premiumNote: trialEnded ? "Assine por R$ 19,90/mês: toque em “Assinar” aqui embaixo. 💚" : "Dá para testar 7 dias grátis com tudo liberado: toque em “Testar grátis” aqui embaixo. 💚",
+  });
+  if (price) {
+    const searching = price.kind === "search";
+    const [a] = await db.insert(messages).values({
+      conversationId, userId: user.id, role: "ASSISTANT", source: "SYSTEM", cards: [], pending: searching,
+      content: searching ? `${SEARCHING} Leva uns 30 segundos; pode continuar usando o app que eu te mostro aqui.` : price.reply,
+    }).returning();
+    if (searching) {
+      const row = await createPriceSearch(db, user.id, a.id, { query: price.query, uf: price.uf, finance: hasFeature(plan, "financeiro") });
+      await startPriceSearch(db, row.id);
+    }
+    await countInteraction(db, user.id, usage.month);
+    log.info("nina.message", { userId: user.id, mode: "prices", source, actions: searching ? ["price_search"] : [] });
+    return { user: toChatMessage(userMsg), assistant: toChatMessage(a), mode: "ai" };
+  }
 
   await ensureRecurringBills(db, user.id, today, user.timezone);
 

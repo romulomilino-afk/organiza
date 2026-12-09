@@ -51,6 +51,7 @@ export const users = pgTable("users", {
   asaasCustomerId: text("asaas_customer_id"),
   phone: text("phone").unique(),                 // WhatsApp vinculado, formato E.164 sem "+"
   phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true, mode: "date" }),
+  cep: text("cep"), // só para estimar o frete na comparação de preços (a pesquisa usa apenas o estado)
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -112,11 +113,25 @@ export const messages = pgTable("messages", {
   cards: jsonb("cards"),            // cartões de confirmação exibidos
   suggestion: jsonb("suggestion"),  // oferta; executada só no servidor
   suggestionState: suggestionStateEnum("suggestion_state"),
+  pending: boolean("pending").notNull().default(false), // resposta ainda sendo preparada (ex.: pesquisa de preços)
   createdAt: createdAt(),
 }, (t) => [
   index("messages_conversation_idx").on(t.conversationId, t.createdAt),
   index("messages_user_idx").on(t.userId, t.createdAt),
 ]);
+
+// Comparação de preços: roda em segundo plano e preenche a mensagem da Nina quando termina
+export const priceSearches = pgTable("price_searches", {
+  id: id(),
+  userId: userId(),
+  messageId: text("message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),
+  query: text("query").notNull(),
+  uf: text("uf"),
+  finance: boolean("finance").notNull().default(false), // mostra o impacto no orçamento
+  status: text("status").notNull().default("PENDING"), // PENDING | RUNNING | DONE | FAILED
+  createdAt: createdAt(),
+  finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+}, (t) => [index("price_searches_user_idx").on(t.userId, t.createdAt)]);
 
 // ─────────────── Organização ───────────────
 export const tasks = pgTable("tasks", {

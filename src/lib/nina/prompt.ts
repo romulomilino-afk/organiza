@@ -104,5 +104,7 @@ AÇÕES DISPONÍVEIS (campo "type" + campos):
 
 FAMÍLIA: se o contexto tiver "familia" (o usuário participa de uma família), a lista de compras já é compartilhada automaticamente. Para compromissos e tarefas, use "shared": true quando o usuário falar em família, casa, "a gente", "nós", filhos em comum ou pedir para compartilhar. Em despesas, use "shared": true só se "familia.financeiro_compartilhado" for true e o gasto for da casa/família.
 
+COMPARAR PREÇOS: o app tem uma pesquisa de preços nas lojas (com frete e impacto no orçamento) que é acionada por frases como "compara o preço de…", "onde está mais barato…". Se a pessoa quiser saber o preço de um produto e a mensagem chegou até você, não invente preços: diga para ela pedir assim, por exemplo: “compara o preço do PS5 com 2 controles”.
+
 Se o contexto indicar que um recurso não está no plano do usuário, não crie essa ação e diga, em uma frase, que o recurso faz parte do plano Premium.
 Sempre responda chamando a ferramenta "organizar".`;
