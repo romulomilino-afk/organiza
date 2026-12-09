@@ -151,21 +151,25 @@ export function lastInlineRun() { return inlineRun; }
  * fora dele (desenvolvimento, testes), aqui mesmo, sem segurar a resposta.
  */
 export async function startPriceSearch(db: DB, searchId: string) {
-  const base = process.env.URL;
-  // no Netlify, URL (endereço do site) existe em toda função; em desenvolvimento, não
-  if (base && process.env.CRON_SECRET && !searcher) {
+  const note = (error: string) => db.update(priceSearches).set({ error }).where(eq(priceSearches.id, searchId));
+  // endereço do site: URL (Netlify) ou AUTH_URL (configurado no app)
+  const base = (process.env.URL || process.env.AUTH_URL || "").replace(/\/$/, "");
+  const secret = process.env.CRON_SECRET;
+  if (base && secret && !searcher && !/localhost|127\.0\.0\.1/.test(base)) {
     try {
       const r = await fetch(`${base}/.netlify/functions/precos-background`, {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.CRON_SECRET ?? ""}` },
-        body: JSON.stringify({ id: searchId }),
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+        body: JSON.stringify({ id: searchId }), signal: AbortSignal.timeout(8000),
       });
+      await note(`enviado: HTTP ${r.status}`);
       if (r.ok) { log.info("prices.dispatched", { status: r.status }); return; }
-      await db.update(priceSearches).set({ error: `dispatch ${r.status}` }).where(eq(priceSearches.id, searchId));
       log.error("prices.dispatch_failed", { status: r.status });
     } catch (e) {
-      await db.update(priceSearches).set({ error: `dispatch ${String((e as Error)?.message ?? e).slice(0, 200)}` }).where(eq(priceSearches.id, searchId));
+      await note(`envio falhou: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
       log.error("prices.dispatch_failed", { error: e as Error });
     }
+  } else if (!searcher) {
+    await note(`rodando aqui: ${!base ? "sem URL" : !secret ? "sem CRON_SECRET" : "local"}`);
   }
   inlineRun = runPriceSearch(db, searchId).catch((e) => log.error("prices.run_failed", { error: e as Error }));
 }
@@ -203,7 +207,7 @@ export async function expireStalePriceSearch(db: DB, messageId: string, maxAgeMs
   // pesquisa já rodando ganha mais tempo (a função em segundo plano vai até 15 min)
   if (Date.now() - row.createdAt.getTime() < (row.status === "RUNNING" ? maxAgeMs * 2 : maxAgeMs)) return false;
   await db.update(messages).set({ content: FAILED, cards: [], pending: false }).where(eq(messages.id, messageId));
-  await db.update(priceSearches).set({ status: "FAILED", finishedAt: new Date(), error: row.error ?? (row.status === "PENDING" ? "não começou (função em segundo plano não rodou)" : "demorou demais") }).where(eq(priceSearches.id, row.id));
+  await db.update(priceSearches).set({ status: "FAILED", finishedAt: new Date(), error: `${row.status === "PENDING" ? "não começou" : "demorou demais"} (${row.error ?? "sem envio"})` }).where(eq(priceSearches.id, row.id));
   return true;
 }
 
