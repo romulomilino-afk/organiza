@@ -129,6 +129,7 @@ export const priceSearches = pgTable("price_searches", {
   uf: text("uf"),
   finance: boolean("finance").notNull().default(false), // mostra o impacto no orçamento
   status: text("status").notNull().default("PENDING"), // PENDING | RUNNING | DONE | FAILED
+  error: text("error"), // motivo da falha (para diagnóstico)
   createdAt: createdAt(),
   finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
 }, (t) => [index("price_searches_user_idx").on(t.userId, t.createdAt)]);

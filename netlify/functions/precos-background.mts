@@ -8,8 +8,10 @@ import { runPriceSearch } from "../../src/lib/prices";
 
 export default async (req: Request) => {
   const secret = process.env.CRON_SECRET ?? "";
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) { console.log("precos: não autorizado"); return; }
   const { id } = (await req.json().catch(() => ({}))) as { id?: string };
   if (typeof id !== "string" || !id) return;
+  console.log("precos: início", id);
   await runPriceSearch(getDb(), id);
+  console.log("precos: fim", id);
 };

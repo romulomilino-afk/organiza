@@ -152,16 +152,20 @@ export function lastInlineRun() { return inlineRun; }
  */
 export async function startPriceSearch(db: DB, searchId: string) {
   const base = process.env.URL;
-  const onNetlify = !!(process.env.NETLIFY || process.env.SITE_ID || process.env.DEPLOY_ID);
-  if (onNetlify && base && !searcher) {
+  // no Netlify, URL (endereço do site) existe em toda função; em desenvolvimento, não
+  if (base && process.env.CRON_SECRET && !searcher) {
     try {
       const r = await fetch(`${base}/.netlify/functions/precos-background`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.CRON_SECRET ?? ""}` },
         body: JSON.stringify({ id: searchId }),
       });
-      if (r.ok) return;
+      if (r.ok) { log.info("prices.dispatched", { status: r.status }); return; }
+      await db.update(priceSearches).set({ error: `dispatch ${r.status}` }).where(eq(priceSearches.id, searchId));
       log.error("prices.dispatch_failed", { status: r.status });
-    } catch (e) { log.error("prices.dispatch_failed", { error: e as Error }); }
+    } catch (e) {
+      await db.update(priceSearches).set({ error: `dispatch ${String((e as Error)?.message ?? e).slice(0, 200)}` }).where(eq(priceSearches.id, searchId));
+      log.error("prices.dispatch_failed", { error: e as Error });
+    }
   }
   inlineRun = runPriceSearch(db, searchId).catch((e) => log.error("prices.run_failed", { error: e as Error }));
 }
@@ -172,15 +176,15 @@ export async function runPriceSearch(db: DB, searchId: string) {
     .where(and(eq(priceSearches.id, searchId), eq(priceSearches.status, "PENDING"))).returning();
   if (!row) return;
   const [user] = await db.select().from(users).where(eq(users.id, row.userId)).limit(1);
-  const finish = async (status: "DONE" | "FAILED", content: string, cards: Card[] = []) => {
+  const finish = async (status: "DONE" | "FAILED", content: string, cards: Card[] = [], error?: string) => {
     await db.update(messages).set({ content, cards, pending: false }).where(eq(messages.id, row.messageId));
-    await db.update(priceSearches).set({ status, finishedAt: new Date() }).where(eq(priceSearches.id, row.id));
+    await db.update(priceSearches).set({ status, finishedAt: new Date(), ...(error ? { error: error.slice(0, 500) } : {}) }).where(eq(priceSearches.id, row.id));
   };
   try {
     const today = todayIn(user.timezone);
     const result = await (searcher ?? searchPricesWeb)(row.query, { uf: row.uf, today, timezone: user.timezone });
     if (!result.offers.length) {
-      await finish("FAILED", "Procurei, mas não achei ofertas confiáveis para isso agora. 😕 Tenta descrever o produto de outro jeito (marca e modelo ajudam).");
+      await finish("FAILED", "Procurei, mas não achei ofertas confiáveis para isso agora. 😕 Tenta descrever o produto de outro jeito (marca e modelo ajudam).", [], "sem ofertas");
       return;
     }
     const budget = row.finance && user.currency === "BRL" ? await monthBudget(db, user.id, today, user.timezone) : null;
@@ -188,7 +192,7 @@ export async function runPriceSearch(db: DB, searchId: string) {
     await finish("DONE", out.reply, out.cards);
   } catch (e) {
     log.error("prices.search_failed", { userId: row.userId, error: e as Error });
-    await finish("FAILED", FAILED);
+    await finish("FAILED", FAILED, [], String((e as Error)?.message ?? e));
   }
 }
 
@@ -196,9 +200,10 @@ export async function runPriceSearch(db: DB, searchId: string) {
 export async function expireStalePriceSearch(db: DB, messageId: string, maxAgeMs = 4 * 60_000) {
   const [row] = await db.select().from(priceSearches).where(eq(priceSearches.messageId, messageId)).limit(1);
   if (!row || (row.status !== "PENDING" && row.status !== "RUNNING")) return false;
-  if (Date.now() - row.createdAt.getTime() < maxAgeMs) return false;
+  // pesquisa já rodando ganha mais tempo (a função em segundo plano vai até 15 min)
+  if (Date.now() - row.createdAt.getTime() < (row.status === "RUNNING" ? maxAgeMs * 2 : maxAgeMs)) return false;
   await db.update(messages).set({ content: FAILED, cards: [], pending: false }).where(eq(messages.id, messageId));
-  await db.update(priceSearches).set({ status: "FAILED", finishedAt: new Date() }).where(eq(priceSearches.id, row.id));
+  await db.update(priceSearches).set({ status: "FAILED", finishedAt: new Date(), error: row.error ?? (row.status === "PENDING" ? "não começou (função em segundo plano não rodou)" : "demorou demais") }).where(eq(priceSearches.id, row.id));
   return true;
 }
 
