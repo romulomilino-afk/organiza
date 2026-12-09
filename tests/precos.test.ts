@@ -10,7 +10,7 @@ import type { DB } from "../src/db";
 import { ensureUserSetup } from "../src/lib/data/user-setup";
 import { handleMessage } from "../src/lib/nina";
 import { isPriceRequest, lastInlineRun, setPriceSearcher, ufFromCep, withAffiliate } from "../src/lib/prices";
-import { parsePriceResult, type PriceResult } from "../src/lib/prices-search";
+import { isProductUrl, parsePriceResult, type PriceResult } from "../src/lib/prices-search";
 
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.NETLIFY;
@@ -33,7 +33,7 @@ const PS5: PriceResult = {
   observacao: null,
   offers: [
     { loja: "Kabum", descricao: "Itens separados", url: "https://www.kabum.com.br/produto/1", itens: [{ nome: "PS5 Slim", preco: 3499 }, { nome: "DualSense", preco: 399 }, { nome: "It Takes Two", preco: 99 }], total: 3997, frete: 49.9, frete_info: null, parcelamento: "10x sem juros" },
-    { loja: "Amazon", descricao: "Kit pronto", url: "https://www.amazon.com.br/dp/B0X", itens: [], total: 3899, frete: 0, frete_info: null, parcelamento: null },
+    { loja: "Amazon", descricao: "Kit pronto", url: "https://www.amazon.com.br/dp/B0CXYZ1234", itens: [], total: 3899, frete: 0, frete_info: null, parcelamento: null },
     { loja: "Magalu", descricao: null, url: "https://www.magazineluiza.com.br/p/2", itens: [], total: 3950, frete: null, frete_info: null, parcelamento: null },
   ],
 };
@@ -100,7 +100,7 @@ test("pede o CEP, pesquisa em segundo plano e mostra lojas, frete e orçamento",
   const cards = m.cards as { icon: string; title: string; lines: string[]; link?: { href: string } }[];
   assert.deepEqual(cards.slice(0, 3).map((c) => c.title), ["Amazon · R$ 3.899,00", "Magalu · R$ 3.950,00 + frete", "Kabum · R$ 4.046,90"]);
   assert.equal(cards[0].icon, "🥇");
-  assert.equal(cards[0].link?.href, "https://www.amazon.com.br/dp/B0X");
+  assert.equal(cards[0].link?.href, "https://www.amazon.com.br/dp/B0CXYZ1234");
   assert.ok(cards[2].lines.includes("• DualSense: R$ 399,00"));
   assert.ok(cards[2].lines.includes("🚚 Frete: R$ 49,90"));
   assert.equal(cards[3].title, "Cabe no seu mês?");
@@ -149,4 +149,23 @@ test("limite do mês, plano grátis, falha e apagar o CEP", async () => {
   [s] = await db.select().from(schema.users).where(eq(schema.users.id, u.id));
   assert.equal(s.cep, null);
   setPriceSearcher(null);
+});
+
+test("link de produto x link de busca/categoria", () => {
+  for (const u of [
+    "https://lista.mercadolivre.com.br/playstation-ps5",
+    "https://www.magazineluiza.com.br/busca/playstation+5/",
+    "https://www.kabum.com.br/gamer/playstation/consoles-playstation/playstation-5",
+    "https://www.amazon.com.br/s?k=ps5",
+  ]) assert.equal(isProductUrl(u), false, u);
+  for (const u of [
+    "https://produto.mercadolivre.com.br/MLB-3456789012-console-ps5-slim-_JM",
+    "https://www.mercadolivre.com.br/console-playstation-5-slim/p/MLB27172677",
+    "https://www.amazon.com.br/PlayStation-Console-Slim/dp/B0CQKLS4RP",
+    "https://www.magazineluiza.com.br/console-playstation-5-slim/p/238955600/ga/gps5/",
+    "https://www.kabum.com.br/produto/519740/console-sony-playstation-5-slim",
+    "https://www.casasbahia.com.br/console-playstation-5-slim/p/55065463",
+  ]) assert.equal(isProductUrl(u), true, u);
+  const r = parsePriceResult({ produto: "PS5", ofertas: [{ loja: "ML", url: "https://lista.mercadolivre.com.br/ps5", total: 3998 }] });
+  assert.equal(r.offers[0].listing, true);
 });

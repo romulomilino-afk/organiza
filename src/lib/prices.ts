@@ -240,8 +240,9 @@ export function formatComparison(r: PriceResult, opts: { budget: Awaited<ReturnT
       ...o.itens.map((it) => `• ${it.nome}: ${real(it.preco)}`),
       `🚚 ${o.frete === 0 ? "Frete grátis" : o.frete ? `Frete: ${real(o.frete)}` : (o.frete_info || "Frete: calcular no site com o CEP")}`,
       ...(o.parcelamento ? [`💳 ${o.parcelamento}`] : []),
+      ...(o.listing ? ["🔎 O link abre a busca da loja: procure esse anúncio na lista."] : []),
     ],
-    link: { href: withAffiliate(o.url), label: "Ver na loja" },
+    link: { href: withAffiliate(o.url), label: o.listing ? "Ver na busca da loja" : "Ver na loja" },
   }));
 
   const b = opts.budget;

@@ -19,7 +19,26 @@ export const OfferSchema = z.object({
   frete_info: z.string().trim().max(120).nullish(),
   parcelamento: z.string().trim().max(80).nullish(),
 });
-export type Offer = z.infer<typeof OfferSchema>;
+export type Offer = z.infer<typeof OfferSchema> & { listing?: boolean };
+
+/**
+ * O link leva à página do produto (e não a uma busca ou categoria)?
+ * Lojas conhecidas têm um formato de página de produto; de lojas desconhecidas, aceita o link.
+ */
+export function isProductUrl(url: string): boolean {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  const h = u.hostname.replace(/^www\./, "").toLowerCase();
+  const p = u.pathname;
+  if (/mercadolivre\.com\.br$/.test(h)) return !h.startsWith("lista.") && /MLB-?\d{6,}/i.test(p + u.search);
+  if (/amazon\.com\.br$/.test(h)) return /\/(dp|gp\/product)\/[A-Z0-9]{10}/i.test(p);
+  if (/magazineluiza\.com\.br$|magalu\.com$/.test(h)) return /\/p\/[a-z0-9]+/i.test(p);
+  if (/kabum\.com\.br$/.test(h)) return /\/produto\/\d+/.test(p);
+  if (/casasbahia\.com\.br$|pontofrio\.com\.br$|extra\.com\.br$/.test(h)) return /\/p\/\d+/.test(p);
+  if (/americanas\.com\.br$|submarino\.com\.br$|shoptime\.com\.br$/.test(h)) return /\/produto\/\d+/.test(p) || /-\d{6,}\/p$/.test(p);
+  if (/fastshop\.com\.br$|carrefour\.com\.br$/.test(h)) return /\/p$|\/p\/|_prd|\/produto/i.test(p) && !/\/busca|\/search|\/s\b/.test(p);
+  return !/\/(busca|search|s|lista|categoria|c)\b/i.test(p) && !u.searchParams.has("q") && !u.searchParams.has("k");
+}
 
 export type PriceResult = {
   produto: string;
@@ -42,7 +61,7 @@ export function parsePriceResult(raw: unknown, seenHosts?: Set<string>): PriceRe
     if (!r.success) continue;
     // nunca mostra link inventado: o site precisa ter aparecido nos resultados da busca
     if (seenHosts && !seenHosts.has(host(r.data.url))) continue;
-    offers.push(r.data);
+    offers.push({ ...r.data, ...(isProductUrl(r.data.url) ? {} : { listing: true }) });
   }
   return { produto: base.produto, kit: base.itens_do_kit ?? [], offers: offers.slice(0, 5), observacao: base.observacao ?? null };
 }
@@ -98,8 +117,10 @@ Tarefa: encontrar o melhor preço, em lojas brasileiras confiáveis, para o que 
 Como fazer:
 - Entenda o pedido e monte o "kit" (ex.: “PS5 para jogar a dois, com 2 controles e um jogo para dois” = console + 2º controle DualSense + um jogo cooperativo popular).
 - Compare kit pronto (bundle) e itens comprados separados, quando fizer sentido.
-- Pesquise em lojas como Amazon, Mercado Livre, Magazine Luiza, Kabum, Casas Bahia, Americanas, Carrefour, Fast Shop e lojas oficiais. Faça no máximo 4 buscas.
+- Pesquise em lojas como Amazon, Mercado Livre, Magazine Luiza, Kabum, Casas Bahia, Americanas, Carrefour, Fast Shop e lojas oficiais. Faça no máximo 5 buscas.
 - Use SOMENTE preços e links que apareceram nos resultados. Nunca invente preço, loja ou link. Preço em reais, à vista (Pix/boleto, se a página mostrar).
+- O link de cada oferta precisa ser a PÁGINA DO PRODUTO, nunca uma busca, lista ou categoria. Exemplos de página de produto: Mercado Livre "produto.mercadolivre.com.br/MLB-123…" ou "mercadolivre.com.br/…/p/MLB123…"; Amazon "amazon.com.br/…/dp/B0…"; Magalu "magazineluiza.com.br/…/p/…"; Kabum "kabum.com.br/produto/123…"; Casas Bahia "casasbahia.com.br/…/p/123…". Páginas como "lista.mercadolivre.com.br/…", "/busca/…" ou "/s?k=…" NÃO servem: se só achar isso, faça outra busca com o nome exato do produto e o nome da loja.
+- Se algum item pedido não existir ou não estiver à venda (ex.: jogo ainda não lançado), não troque por outro sem avisar: diga isso em "observacao" e, se fizer sentido, sugira a alternativa mais próxima.
 - Frete: ${where} Informe o frete só se a página disser (ex.: “frete grátis”, valor para a região). Se não disser, frete = null e frete_info = "calcular no site com o CEP".
 - Prefira produto novo, de vendedor bem avaliado ou loja oficial. Ignore anúncios suspeitos (preço muito abaixo do normal).
 - Até 5 ofertas, da mais barata para a mais cara (total + frete).
@@ -114,7 +135,7 @@ export const searchPricesWeb: SearchFn = async (query, { uf, today, timezone }) 
   const model = process.env.NINA_PRICE_MODEL?.trim() || "claude-sonnet-5-5";
   const tools = [
     {
-      type: "web_search_20250305" as const, name: "web_search" as const, max_uses: 4,
+      type: "web_search_20250305" as const, name: "web_search" as const, max_uses: 6,
       user_location: { type: "approximate" as const, country: "BR", region: uf ? UF_NAME[uf] : undefined, timezone },
     },
     RESULT_TOOL,
@@ -122,15 +143,26 @@ export const searchPricesWeb: SearchFn = async (query, { uf, today, timezone }) 
   const msgs: Anthropic.MessageParam[] = [{ role: "user", content: `Pedido da pessoa: ${query}` }];
   const seen = new Set<string>();
   const started = Date.now();
-  for (let turn = 0; turn < 5; turn++) {
+  let retried = false;
+  for (let turn = 0; turn < 6; turn++) {
     const res = await client.messages.create({ model, max_tokens: 3000, system: systemPrompt(uf, today), tools, tool_choice: { type: "auto" }, messages: msgs });
     for (const b of res.content) {
       if (b.type === "web_search_tool_result" && Array.isArray(b.content)) for (const r of b.content) if (r.type === "web_search_result") seen.add(host(r.url));
     }
     const call = res.content.find((b) => b.type === "tool_use" && b.name === RESULT_TOOL.name);
     if (call && call.type === "tool_use") {
-      log.info("prices.search", { model, ms: Date.now() - started, searches: res.usage.server_tool_use?.web_search_requests ?? 0, input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens });
-      return parsePriceResult(call.input, seen);
+      const result = parsePriceResult(call.input, seen);
+      const bad = result.offers.filter((o) => o.listing);
+      // links de busca/categoria: pede uma vez a página do produto
+      if (bad.length && !retried && turn < 4) {
+        retried = true;
+        msgs.push({ role: "assistant", content: res.content });
+        msgs.push({ role: "user", content: [{ type: "tool_result", tool_use_id: call.id, is_error: true,
+          content: `Estes links são páginas de busca ou categoria, não de produto: ${bad.map((o) => `${o.loja}: ${o.url}`).join(" | ")}. Busque a página do produto de cada um (no máximo 2 buscas) e chame "${RESULT_TOOL.name}" de novo com todas as ofertas. Se não achar a página do produto de alguma, mantenha o link que tem.` }] });
+        continue;
+      }
+      log.info("prices.search", { model, ms: Date.now() - started, searches: res.usage.server_tool_use?.web_search_requests ?? 0, listing: bad.length, input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens });
+      return result;
     }
     msgs.push({ role: "assistant", content: res.content });
     // pause_turn: a busca continua de onde parou; fim sem a ferramenta: pede o resultado
