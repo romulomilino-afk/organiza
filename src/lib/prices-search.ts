@@ -8,16 +8,19 @@ import { z } from "zod";
 import { log } from "./logger";
 
 const reais = z.coerce.number().positive().max(1_000_000);
+/** Texto longo demais não derruba a pesquisa: é cortado. */
+const clip = (n: number) => z.string().trim().transform((v) => (v.length > n ? v.slice(0, n - 1).trimEnd() + "…" : v));
+const clipReq = (n: number) => z.string().trim().min(1).transform((v) => (v.length > n ? v.slice(0, n - 1).trimEnd() + "…" : v));
 
 export const OfferSchema = z.object({
-  loja: z.string().trim().min(1).max(60),
-  descricao: z.string().trim().max(160).nullish(),
+  loja: clipReq(60),
+  descricao: clip(200).nullish(),
   url: z.string().trim().url().max(2000).refine((u) => u.startsWith("https://"), "link precisa ser https"),
-  itens: z.array(z.object({ nome: z.string().trim().min(1).max(120), preco: reais })).max(6).nullish().transform((v) => v ?? []),
+  itens: z.array(z.object({ nome: clipReq(120), preco: reais })).nullish().transform((v) => (v ?? []).slice(0, 6)),
   total: reais,
   frete: z.coerce.number().min(0).max(10_000).nullish(),
-  frete_info: z.string().trim().max(120).nullish(),
-  parcelamento: z.string().trim().max(80).nullish(),
+  frete_info: clip(120).nullish(),
+  parcelamento: clip(100).nullish(),
 });
 export type Offer = z.infer<typeof OfferSchema> & { listing?: boolean };
 
@@ -50,10 +53,10 @@ export type PriceResult = {
 /** Saída do modelo: ofertas inválidas são descartadas uma a uma, sem perder a pesquisa inteira. */
 export function parsePriceResult(raw: unknown, seenHosts?: Set<string>): PriceResult {
   const base = z.object({
-    produto: z.string().trim().min(1).max(120),
-    itens_do_kit: z.array(z.string().trim().min(1).max(120)).max(8).nullish(),
-    ofertas: z.array(z.unknown()).max(10).default([]),
-    observacao: z.string().trim().max(300).nullish(),
+    produto: clipReq(120),
+    itens_do_kit: z.array(clipReq(120)).nullish().transform((v) => v?.slice(0, 8)),
+    ofertas: z.array(z.unknown()).default([]).transform((v) => v.slice(0, 10)),
+    observacao: clip(300).nullish(),
   }).parse(raw);
   const offers: Offer[] = [];
   for (const o of base.ofertas) {
@@ -96,7 +99,7 @@ const RESULT_TOOL = {
           required: ["loja", "url", "total"],
         },
       },
-      observacao: { type: ["string", "null"], description: "Um aviso útil e curto, se houver (ex.: promoção que acaba hoje)." },
+      observacao: { type: ["string", "null"], description: "Um aviso útil, em UMA frase curta (até 200 caracteres), se houver (ex.: promoção que acaba hoje)." },
     },
     required: ["produto", "ofertas"],
   },

@@ -77,6 +77,10 @@ test("descarta link que não apareceu na busca e oferta inválida", () => {
     ],
   }, new Set(["amazon.com.br", "kabum.com.br"]));
   assert.deepEqual(r.offers.map((o) => o.loja), ["Amazon"]);
+  // texto longo demais é cortado, não derruba a pesquisa
+  const long = parsePriceResult({ produto: "Relógio", observacao: "x".repeat(450), ofertas: [{ loja: "Amazon", url: "https://www.amazon.com.br/dp/B0CXYZ1234", total: 899, descricao: "y".repeat(300) }] });
+  assert.equal(long.observacao?.length, 300);
+  assert.equal(long.offers.length, 1);
 });
 
 test("pede o CEP, pesquisa em segundo plano e mostra lojas, frete e orçamento", async () => {
