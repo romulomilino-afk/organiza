@@ -21,7 +21,10 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function isPriceRequest(text: string): boolean {
   const s = norm(text);
   if (/\b(dolar|euro|cotacao|fatura|saldo|gastei|sobra|sobrou|minha conta|meu cartao)\b/.test(s)) return false;
+  if (/\b(lembrete|tarefa|tarefas|agenda|compromisso|conta|contas|gasto|gastos|lista de compras|documento|horario|tempo|dia|data|receita|musica|filme)\b/.test(s)) return /\b(preco|precos|loja|lojas|frete|mais barato)\b/.test(s);
   return /\b(compar\w*|pesquis\w*|busc\w*|procur\w*|cota\w*)\b.{0,80}\b(preco|precos|valor|valores|kit|loja|lojas|frete|oferta|ofertas|barato)\b/.test(s)
+    // “pesquisa pra mim um relógio GT Runner 2”, “procura uma air fryer”, “acha pra mim um PS5”
+    || /\b(pesquis\w*|procur\w*|busc\w*|ach\w*|encontr\w*)\b( (pra|para) mim)? (um|uma|o|a|uns|umas) \S{3,}/.test(s)
     || /\bcompar\w* (o |a |os |as |um |uma |esse |essa )?(kit|preco|precos|valor)/.test(s)
     || /\b(melhor preco|mais barato|onde (comprar|compro|acho|encontro)|quanto (custa|ta|esta|sai) (um|uma|o|a)\b)/.test(s);
 }
@@ -98,8 +101,12 @@ export type PriceTurn =
  * Decide se a mensagem é da comparação de preços. null = segue o fluxo normal da Nina.
  * financeOk: plano com o financeiro (Premium/Família ou teste).
  */
-export async function priceTurn(db: DB, user: User, text: string, ctx: { lastAssistant?: string; lastUser?: string; financeOk: boolean; premiumNote: string }): Promise<PriceTurn | null> {
+export async function priceTurn(db: DB, user: User, text: string, ctx: { lastAssistant?: string; lastUser?: string; financeOk: boolean; premiumNote: string; force?: boolean }): Promise<PriceTurn | null> {
   const s = norm(text);
+  // logo depois de uma comparação: “me mostra os links”
+  if (ctx.lastAssistant?.startsWith("Comparei ") && /\b(link|links|site|sites|onde compro|endereco)\b/.test(s)) {
+    return { kind: "reply", reply: "Os links estão nos cartões da comparação aqui em cima: toque em “Ver na loja” em cada loja. 🛒" };
+  }
   if (/\b(apag|esquec|remov|tir)\w*\s+(o\s+)?(meu\s+)?cep\b/.test(s)) {
     await db.update(users).set({ cep: null }).where(eq(users.id, user.id));
     user.cep = null;
@@ -107,7 +114,7 @@ export async function priceTurn(db: DB, user: User, text: string, ctx: { lastAss
   }
   const cep = parseCep(text);
   const asked = !!ctx.lastAssistant?.startsWith(CEP_ASK);
-  const isReq = isPriceRequest(text);
+  const isReq = !!ctx.force || isPriceRequest(text);
   const skipCep = asked && /\b(sem frete|pula|depois|nao (sei|quero|precisa))\b/.test(s);
 
   if (!isReq && !(asked && (cep || skipCep))) {
@@ -257,4 +264,10 @@ export function formatComparison(r: PriceResult, opts: { budget: Awaited<ReturnT
     cards.push({ icon: "💚", title: "Cabe no seu mês?", lines });
   }
   return { reply, cards };
+}
+
+/** A IA respondeu com preço de loja sem ter pesquisado (inventou): essa resposta não pode ir para a pessoa. */
+export function looksLikeInventedPrice(reply: string): boolean {
+  const r = norm(reply);
+  return /\b(amazon|mercado livre|magalu|magazine luiza|kabum|casas bahia|americanas|shopee|aliexpress|fast shop|carrefour)\b/.test(r) && /r\$\s?\d/.test(r);
 }

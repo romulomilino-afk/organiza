@@ -26,7 +26,7 @@ import { monthKey, todayIn } from "../dates";
 import { AppError } from "../errors";
 import { getAccess, type Access } from "../access";
 import { log } from "../logger";
-import { createPriceSearch, priceTurn, SEARCHING, startPriceSearch } from "../prices";
+import { createPriceSearch, looksLikeInventedPrice, priceTurn, SEARCHING, startPriceSearch, type PriceTurn } from "../prices";
 
 import type { ChatMessage } from "./types";
 export type { ChatMessage };
@@ -91,13 +91,13 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
 
   // comparação de preços: responde na hora com “pesquisando…” e a pesquisa roda em segundo plano
   const trialEnded = !!access.trial && !access.trial.active;
-  const price = await priceTurn(db, user, text, {
+  const priceCtx = {
     lastAssistant: [...history].reverse().find((m) => m.role === "ASSISTANT")?.content,
     lastUser: [...history].reverse().find((m) => m.role === "USER")?.content,
     financeOk: hasFeature(plan, "financeiro"),
     premiumNote: trialEnded ? "Assine por R$ 19,90/mês: toque em “Assinar” aqui embaixo. 💚" : "Dá para testar 7 dias grátis com tudo liberado: toque em “Testar grátis” aqui embaixo. 💚",
-  });
-  if (price) {
+  };
+  const answerPrice = async (price: PriceTurn) => {
     const searching = price.kind === "search";
     const [a] = await db.insert(messages).values({
       conversationId, userId: user.id, role: "ASSISTANT", source: "SYSTEM", cards: [], pending: searching,
@@ -109,8 +109,10 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
     }
     await countInteraction(db, user.id, usage.month);
     log.info("nina.message", { userId: user.id, mode: "prices", source, actions: searching ? ["price_search"] : [] });
-    return { user: toChatMessage(userMsg), assistant: toChatMessage(a), mode: "ai" };
-  }
+    return { user: toChatMessage(userMsg), assistant: toChatMessage(a), mode: "ai" as const };
+  };
+  const price = await priceTurn(db, user, text, priceCtx);
+  if (price) return answerPrice(price);
 
   await ensureRecurringBills(db, user.id, today, user.timezone);
 
@@ -142,6 +144,13 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
     const wantsSavings = SAVINGS_RE.test(text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     const savings = wantsSavings && hasFeature(plan, "financeiro") ? await savingsAdvice(db, user.id, today, (k) => { const c = cats.get(k); return { name: c.name, emoji: c.emoji }; }) : undefined;
     out = parseNinaOutput(fallbackNina(text, today, { lastAssistant: lastA?.content, lastUser: lastU?.content }, { family: !!access.household?.active, categories: cats.list, cards, benefits, budget, financeEnabled: hasFeature(plan, "financeiro"), currency: (isCurrency(user.currency) ? user.currency : "BRL"), rates, savings: wantsSavings ? savings ?? null : undefined }));
+  }
+
+  // a IA não pesquisa preços: se ela citou preço de loja, a resposta seria inventada → faz a pesquisa de verdade
+  if (mode === "ai" && !out.actions.length && looksLikeInventedPrice(out.reply)) {
+    log.warn("nina.invented_price", { userId: user.id });
+    const forced = await priceTurn(db, user, text, { ...priceCtx, force: true });
+    if (forced) return answerPrice(forced);
   }
 
   const { allowed, note } = gateByPlan(plan, out.actions, !!access.trial && !access.trial.active);

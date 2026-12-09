@@ -9,7 +9,7 @@ import * as schema from "../src/db/schema";
 import type { DB } from "../src/db";
 import { ensureUserSetup } from "../src/lib/data/user-setup";
 import { handleMessage } from "../src/lib/nina";
-import { isPriceRequest, lastInlineRun, setPriceSearcher, ufFromCep, withAffiliate } from "../src/lib/prices";
+import { isPriceRequest, lastInlineRun, looksLikeInventedPrice, setPriceSearcher, ufFromCep, withAffiliate } from "../src/lib/prices";
 import { isProductUrl, parsePriceResult, type PriceResult } from "../src/lib/prices-search";
 
 delete process.env.ANTHROPIC_API_KEY;
@@ -47,6 +47,12 @@ test("reconhece pedidos de comparação sem confundir com outras perguntas", () 
   assert.ok(!isPriceRequest("quanto tá o dólar hoje"));
   assert.ok(!isPriceRequest("gastei 50 no mercado"));
   assert.ok(!isPriceRequest("compara meus gastos de novembro com outubro"));
+  assert.ok(isPriceRequest("Nina pesquisa pra mim um relógio GT runner 2 Huawei"));
+  assert.ok(isPriceRequest("procura uma air fryer de 5 litros"));
+  assert.ok(!isPriceRequest("procura o lembrete do dentista"));
+  assert.ok(!isPriceRequest("acha um horário livre na minha agenda"));
+  assert.ok(looksLikeInventedPrice("Comparei 3 lojas. O melhor agora é na Amazon (R$ 899,00 com frete grátis)."));
+  assert.ok(!looksLikeInventedPrice("Registrei R$ 9,94 de Uber em Transporte."));
 });
 
 test("estado pelo CEP e link de afiliado", () => {
@@ -105,6 +111,10 @@ test("pede o CEP, pesquisa em segundo plano e mostra lojas, frete e orçamento",
   assert.ok(cards[2].lines.includes("🚚 Frete: R$ 49,90"));
   assert.equal(cards[3].title, "Cabe no seu mês?");
   assert.match(cards[3].lines[0], /^✅/);
+
+  // “me mostra os links” logo depois da comparação
+  const rl = await handleMessage(db, u, "Me mostra os links das lojas");
+  assert.match(rl.assistant.content, /Ver na loja/);
 
   // CEP já guardado: a próxima pesquisa vai direto
   const r3 = await handleMessage(db, u, "compara o preço da air fryer mondial");
