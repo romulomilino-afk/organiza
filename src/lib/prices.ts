@@ -159,10 +159,11 @@ export async function startPriceSearch(db: DB, searchId: string) {
     try {
       const r = await fetch(`${base}/.netlify/functions/precos-background`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-        body: JSON.stringify({ id: searchId }), signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ id: searchId }), signal: AbortSignal.timeout(8000), redirect: "manual",
       });
       await note(`enviado: HTTP ${r.status}`);
-      if (r.ok) { log.info("prices.dispatched", { status: r.status }); return; }
+      // função em segundo plano responde 202; outra resposta (ex.: redirecionamento para o login) não rodou nada
+      if (r.status === 202) { log.info("prices.dispatched", { status: r.status }); return; }
       log.error("prices.dispatch_failed", { status: r.status });
     } catch (e) {
       await note(`envio falhou: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
