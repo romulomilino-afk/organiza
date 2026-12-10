@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // gravado na hora do build: no Netlify, os arquivos vão para o Netlify Blobs (o disco do servidor é só leitura)
   env: { ORGANIZA_ON_NETLIFY: process.env.NETLIFY === "true" ? "1" : "" },
+  // portfólio estático em public/portfolio (meuorganiza.com.br/portfolio)
+  async rewrites() {
+    return [{ source: "/portfolio", destination: "/portfolio/index.html" }];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
