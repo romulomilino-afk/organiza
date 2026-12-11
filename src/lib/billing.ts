@@ -210,10 +210,9 @@ export async function startCheckout(db: DB, user: User, plan: "PREMIUM" | "FAMIL
 }
 
 /** Pix: cobrança em aberto que vence em até `days` dias (ou já venceu). Para o aviso no app. */
-export async function pixDue(db: DB, user: User, days = 3) {
+export async function pixDue(db: DB, user: User, days = 3, today = todayIn(user.timezone)) {
   const b = await currentBilling(db, user.id);
   if (!b || !isPix(b.method) || !b.nextDueDate || !b.lastInvoiceUrl || b.status === "PENDING") return null;
-  const today = todayIn(user.timezone);
   const limit = new Date(Date.parse(`${today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   if (b.nextDueDate > limit) return null;
   const daysLeft = Math.round((Date.parse(`${b.nextDueDate}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);

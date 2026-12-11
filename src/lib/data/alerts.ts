@@ -4,7 +4,7 @@
  * Cada alerta tem uma chave estável para poder ser dispensado (tabela notifications).
  */
 import type { Deadline, Document, Event, Expense, Reminder, ShoppingItem, Task, Warranty } from "@/db/schema";
-import { addDays, diffDays, fmtBR, relDay, todayIn } from "../dates";
+import { addDays, diffDays, fmtBR, fmtShort, relDay, todayIn } from "../dates";
 import { brl } from "../money";
 import { occursOn } from "../recurrence";
 
@@ -102,5 +102,24 @@ export function trialAlerts(today: string, endDay: string | null, ended: boolean
     text: `Seu teste grátis acaba amanhã. Assine o Premium por ${priceText}/mês e a Nina continua cuidando do seu dinheiro.` }];
   if (ended && today <= addDays(endDay, 2)) return [{ key: `trial:ended:${endDay}`, kind: "trial", icon: "🔒", level: "bad", weight: 7,
     text: `Seu teste grátis acabou. Seus dados continuam guardados: assine o Premium por ${priceText}/mês para a Nina voltar a cuidar do seu dinheiro.` }];
+  return [];
+}
+
+/**
+ * Pix do plano (mensal ou anual): avisa antes, no dia e depois de vencer, até o fim da carência.
+ * Cada aviso sai uma vez por vencimento (a chave leva a data).
+ */
+export function pixAlerts(today: string, d: { planName: string; dueDate: string; daysLeft: number; valueText: string; yearly: boolean } | null, graceDays = 7): Alert[] {
+  if (!d) return [];
+  const what = `Pix do ${d.planName}${d.yearly ? " (anual)" : ""} de ${d.valueText}`;
+  const limit = fmtShort(addDays(d.dueDate, graceDays));
+  if (d.daysLeft >= 1 && d.daysLeft <= 3) return [{ key: `pix:soon:${d.dueDate}`, kind: "pix", icon: "⚡", level: "warn", weight: 8,
+    text: `Seu ${what} vence ${d.daysLeft === 1 ? "amanhã" : `em ${fmtShort(d.dueDate)}`}. Toque para pagar e continue com tudo liberado.` }];
+  if (d.daysLeft === 0) return [{ key: `pix:today:${d.dueDate}`, kind: "pix", icon: "⚡", level: "warn", weight: 9,
+    text: `Seu ${what} vence hoje. Toque para pagar: leva menos de um minuto.` }];
+  if (d.daysLeft <= -1 && d.daysLeft >= -4) return [{ key: `pix:late:${d.dueDate}`, kind: "pix", icon: "⚠️", level: "bad", weight: 9,
+    text: `Seu ${what} venceu em ${fmtShort(d.dueDate)}. Você ainda tem até ${limit} para pagar sem perder nada.` }];
+  if (d.daysLeft <= -5 && d.daysLeft >= -graceDays) return [{ key: `pix:last:${d.dueDate}`, kind: "pix", icon: "⚠️", level: "bad", weight: 9,
+    text: `Últimos dias: pague o ${what} até ${limit} para a conta não voltar ao plano Grátis. Seus dados continuam guardados.` }];
   return [];
 }
