@@ -4,7 +4,7 @@ import { requirePageAccess } from "@/lib/session";
 import { addDays, DIAS, fmtShort, relDay, todayIn, weekday } from "@/lib/dates";
 import { brl } from "@/lib/money";
 import { recurrenceLabel } from "@/lib/recurrence";
-import { doneTasks, ensureRecurringBills, occurrences, openReminders, openTasks, pendingBills } from "@/lib/data/queries";
+import { doneTasks, ensureRecurringBills, laterEvents, occurrences, openReminders, openTasks, pendingBills } from "@/lib/data/queries";
 import { addTask, cancelEvent, completeReminder, deleteTask, payBill, postponeTask, toggleTask } from "@/actions/items";
 import { CheckButton, Empty, PageHeader, SmallButton, XButton } from "@/components/ui";
 import { and, eq, ne } from "drizzle-orm";
@@ -70,11 +70,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   await ensureRecurringBills(db, user.id, today, user.timezone);
   const until = addDays(today, 20);
-  const [occ, rems, bills, routines] = await Promise.all([
+  const [occ, rems, bills, routines, later] = await Promise.all([
     occurrences(db, access, today, until),
     openReminders(db, user.id, addDays(today, -7), until),
     pendingBills(db, access, until),
     db.select().from(events).where(and(eq(events.userId, user.id), eq(events.cancelled, false), ne(events.recurrence, "NONE"))),
+    laterEvents(db, access, until),
   ]);
 
   const days: string[] = [];
@@ -121,8 +122,29 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               ))}
             </div>
           </div>
-        )) : <div className="card"><Empty>Nada nas próximas 3 semanas. Diga “Tenho dentista dia 20 às 14h”.</Empty></div>}
+        )) : <div className="card"><Empty>{later.length ? "Nada nas próximas 3 semanas." : "Nada nas próximas 3 semanas. Diga “Tenho dentista dia 20 às 14h”."}</Empty></div>}
       </div>
+
+      {later.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-[17px] font-semibold">Mais adiante</h2>
+          <div className="card">
+            {later.map((e) => (
+              <div key={e.id} className="row">
+                <div className="min-w-12 text-center leading-tight">
+                  <div className="num text-[15px] font-semibold text-accent">{fmtShort(e.date)}</div>
+                  <div className="text-[12px] text-ink-3">{DIAS[weekday(e.date)].slice(0, 3)}</div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium [overflow-wrap:anywhere]">{e.title}</div>
+                  <div className="text-[13px] text-ink-3">{[e.time && `⏰ ${e.time}`, e.remindDaysBefore && `🔔 ${e.remindDaysBefore}d antes`].filter(Boolean).join(" · ")}</div>
+                </div>
+                <XButton action={cancelEvent.bind(null, e.id, e.date, false)} label="Cancelar compromisso" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {routines.length > 0 && (
         <section className="mt-6">

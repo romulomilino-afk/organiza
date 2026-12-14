@@ -26,6 +26,13 @@ export async function occurrences(db: DB, a: Access, from: string, to: string): 
   return out.sort((a, b) => a.day.localeCompare(b.day) || (a.event.time ?? "99").localeCompare(b.event.time ?? "99"));
 }
 
+/** Compromissos únicos (sem repetição) depois de `after`, para a seção "Mais adiante" da agenda. */
+export async function laterEvents(db: DB, a: Access, after: string, limit = 30): Promise<Event[]> {
+  return db.select().from(events).where(and(
+    visible(events, a), eq(events.cancelled, false), eq(events.recurrence, "NONE"), sql`${events.date} > ${after}`,
+  )).orderBy(asc(events.date), asc(events.time)).limit(limit);
+}
+
 /**
  * Itens fixos do mês. Idempotente; roda ao abrir as telas e no "tick" do agendador.
  * - BILL ("conta fixa"): vira uma conta PENDENTE por mês (mês atual e o próximo), para o usuário tocar em "Paguei".
