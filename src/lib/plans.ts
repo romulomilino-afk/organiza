@@ -63,7 +63,7 @@ export function newTrialEnd(now = new Date()): Date {
   return new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
 }
 
-export type Trial = { endsAt: Date; daysLeft: number; active: boolean };
+export type Trial = { endsAt: Date; daysLeft: number; active: boolean; voucher?: boolean }; // voucher: o tempo grátis veio de um código
 
 /** Situação do teste de quem está no plano Grátis (null para quem paga ou nunca teve teste). */
 export function trialInfo(plan: PlanId, trialEndsAt: Date | null | undefined, now = new Date()): Trial | null {

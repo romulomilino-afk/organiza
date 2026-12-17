@@ -54,7 +54,7 @@ async function countInteraction(db: DB, userId: string, month: string) {
 }
 
 /** Remove ações de recursos fora do plano e devolve a nota para o usuário. */
-function gateByPlan(plan: PlanId, actions: Action[], trialEnded = false) {
+function gateByPlan(plan: PlanId, actions: Action[], trialEnded = false, voucher = false) {
   const allowed: Action[] = [];
   let blocked = false;
   for (const a of actions) {
@@ -62,7 +62,7 @@ function gateByPlan(plan: PlanId, actions: Action[], trialEnded = false) {
     else if (a.type !== "remember") blocked = true;
   }
   const msg = trialEnded
-    ? "Seu teste grátis acabou, mas seus dados continuam guardados. Para eu continuar cuidando do seu dinheiro, assine o Premium por R$ 19,90/mês (uns R$ 0,66 por dia): toque em “Assinar” aqui embaixo. 💚"
+    ? `${voucher ? "Seu período grátis do voucher acabou" : "Seu teste grátis acabou"}, mas seus dados continuam guardados. Para eu continuar cuidando do seu dinheiro, assine o Premium por R$ 19,90/mês (uns R$ 0,66 por dia): toque em “Assinar” aqui embaixo. 💚`
     : "Cuidar do seu dinheiro (salário, gastos, contas, cartões e o “Posso gastar?”) faz parte do plano Premium. Dá para testar 7 dias grátis com tudo liberado: toque em “Testar grátis” aqui embaixo. 💚";
   return { allowed, note: blocked ? msg : "" };
 }
@@ -77,7 +77,7 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
   const plan = access.plan;
   const usage = await usageThisMonth(db, user, plan);
   if (usage.used >= usage.limit) {
-    throw new AppError(402, `Você usou as ${usage.limit} interações do plano ${PLANS[plan].name} este mês. ${access.trial && !access.trial.active ? "Seu teste grátis acabou: assine" : "Assine"} o Premium ou o Família para continuar conversando com a Nina.`, "limit_reached");
+    throw new AppError(402, `Você usou as ${usage.limit} interações do plano ${PLANS[plan].name} este mês. ${access.trial && !access.trial.active ? (access.trial.voucher ? "Seu período grátis do voucher acabou: assine" : "Seu teste grátis acabou: assine") : "Assine"} o Premium ou o Família para continuar conversando com a Nina.`, "limit_reached");
   }
 
   const today = todayIn(user.timezone);
@@ -153,7 +153,7 @@ async function handleMessageInner(db: DB, user: User, text: string, source: "TEX
     if (forced) return answerPrice(forced);
   }
 
-  const { allowed, note } = gateByPlan(plan, out.actions, !!access.trial && !access.trial.active);
+  const { allowed, note } = gateByPlan(plan, out.actions, !!access.trial && !access.trial.active, !!access.trial?.voucher);
   const exec = await executeActions(db, access, today, allowed);
 
   // sugestão: resolve "new:N" para o id real agora, para executar com segurança depois

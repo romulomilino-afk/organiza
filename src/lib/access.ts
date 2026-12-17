@@ -35,9 +35,13 @@ export async function getAccess(db: DB, user: User): Promise<Access> {
   const active = !!m && planWithTrial(m.ownerPlan as PlanId, m.ownerTrialEndsAt) === "FAMILY";
   const plan: PlanId = active ? "FAMILY" : ownPlan;
   return {
-    userId: user.id, plan, ownPlan, trial: trialInfo(user.plan as PlanId, user.trialEndsAt), timezone: user.timezone, currency: user.currency ?? "BRL",
+    userId: user.id, plan, ownPlan, trial: withVoucher(trialInfo(user.plan as PlanId, user.trialEndsAt), user.voucherCode), timezone: user.timezone, currency: user.currency ?? "BRL",
     household: m ? { id: m.id, name: m.name, role: m.role, ownerId: m.ownerId, shareFinance: m.shareFinance, active } : null,
   };
+}
+
+function withVoucher(t: Trial | null, code: string | null | undefined): Trial | null {
+  return t && code ? { ...t, voucher: true } : t;
 }
 
 /** Acesso de quem não participa de família (testes e canais sem família). */

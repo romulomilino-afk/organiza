@@ -51,6 +51,7 @@ export const users = pgTable("users", {
   asaasCustomerId: text("asaas_customer_id"),
   phone: text("phone").unique(),                 // WhatsApp vinculado, formato E.164 sem "+"
   phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true, mode: "date" }),
+  voucherCode: text("voucher_code"), // voucher usado (o tempo grátis fica em trial_ends_at)
   cep: text("cep"), // só para estimar o frete na comparação de preços (a pesquisa usa apenas o estado)
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -119,6 +120,24 @@ export const messages = pgTable("messages", {
   index("messages_conversation_idx").on(t.conversationId, t.createdAt),
   index("messages_user_idx").on(t.userId, t.createdAt),
 ]);
+
+// Vouchers: códigos que liberam o Premium por um tempo, sem cartão (ex.: prêmio de torneio)
+export const vouchers = pgTable("vouchers", {
+  code: text("code").primaryKey(), // sempre em maiúsculas
+  days: integer("days").notNull(),
+  maxUses: integer("max_uses").notNull().default(1),
+  uses: integer("uses").notNull().default(0),
+  expiresOn: date("expires_on", { mode: "string" }), // último dia para usar
+  note: text("note"),
+  createdAt: createdAt(),
+});
+export const voucherRedemptions = pgTable("voucher_redemptions", {
+  id: id(),
+  code: text("code").notNull().references(() => vouchers.code),
+  userId: userId(),
+  until: timestamp("until", { withTimezone: true, mode: "date" }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("voucher_redemptions_once").on(t.code, t.userId)]);
 
 // Comparação de preços: roda em segundo plano e preenche a mensagem da Nina quando termina
 export const priceSearches = pgTable("price_searches", {

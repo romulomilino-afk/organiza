@@ -35,7 +35,7 @@ export function TrialBanner({ access, timezone, cardTrial = null, canTrial = fal
     const end = fmtBR(t.endsAt.toLocaleDateString("en-CA", { timeZone: timezone }));
     return (
       <Link href="/planos" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[14px] ${last ? "bg-warn-soft text-ink" : "bg-accent-soft text-ink"}`}>
-        <span>🎁 <b>Teste grátis:</b> tudo liberado {t.daysLeft <= 1 ? "até hoje" : `por mais ${t.daysLeft} dias`} <span className="text-ink-3">(até {end})</span></span>
+        <span>🎁 <b>{t.voucher ? "Voucher:" : "Teste grátis:"}</b> tudo liberado {t.daysLeft <= 1 ? "até hoje" : `por mais ${t.daysLeft} dias`} <span className="text-ink-3">(até {end})</span></span>
         <span className="shrink-0 font-semibold text-accent">Assinar</span>
       </Link>
     );
@@ -43,7 +43,7 @@ export function TrialBanner({ access, timezone, cardTrial = null, canTrial = fal
   if (access.plan !== "FREE") return null;
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-2xl bg-bad-soft px-4 py-3 text-[14px]">
-      <p><b>Seu teste grátis acabou.</b> O financeiro, os cartões, o áudio e os documentos estão bloqueados. Seus dados continuam guardados.</p>
+      <p><b>{t.voucher ? "Seu período grátis do voucher acabou." : "Seu teste grátis acabou."}</b> O financeiro, os cartões, o áudio e os documentos estão bloqueados. Seus dados continuam guardados.</p>
       <Link href="/planos" className="btn w-fit text-[14px]">{canTrial ? "Testar 7 dias grátis com cartão" : `Assinar a partir de ${brl(PLANS.PREMIUM.priceCents, "BRL")}/mês`}</Link>
     </div>
   );

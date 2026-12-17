@@ -11,6 +11,7 @@ import { lastCanceled } from "@/lib/billing";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { PageHeader } from "@/components/ui";
 import { usageSummary } from "@/lib/usage";
+import { VoucherForm } from "@/components/VoucherForm";
 
 const FEATURES: Record<PlanId, string[]> = {
   FREE: ["50 conversas com a Nina por mês", "Agenda e lembretes", "Tarefas", "Lista de compras"],
@@ -18,7 +19,7 @@ const FEATURES: Record<PlanId, string[]> = {
   FAMILY: ["Tudo do Premium", "Até 5 pessoas", "Agenda e tarefas compartilhadas", "Lista de compras da família", "Financeiro compartilhado (opcional)"],
 };
 
-export default async function PlanosPage({ searchParams }: { searchParams: Promise<{ pago?: string; cancelada?: string; teste?: string; bemvindo?: string }> }) {
+export default async function PlanosPage({ searchParams }: { searchParams: Promise<{ pago?: string; cancelada?: string; teste?: string; bemvindo?: string; voucher?: string }> }) {
   const sp = await searchParams;
   const { user, access } = await requirePageAccess();
   const billing = await currentBilling(getDb(), user.id);
@@ -36,7 +37,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Planos" subtitle={inTrial ? `Teste grátis: tudo liberado por mais ${access.trial!.daysLeft} dia${access.trial!.daysLeft === 1 ? "" : "s"}` : `Seu plano: ${PLANS[access.plan].name}${inherited ? " (pela sua família)" : ""}`} />
+      <PageHeader title="Planos" subtitle={inTrial ? `${access.trial!.voucher ? "Voucher" : "Teste grátis"}: tudo liberado por mais ${access.trial!.daysLeft} dia${access.trial!.daysLeft === 1 ? "" : "s"}` : `Seu plano: ${PLANS[access.plan].name}${inherited ? " (pela sua família)" : ""}`} />
       {sp.pago && billing?.status !== "ACTIVE" && (
         <p className="card mb-3 bg-accent-soft text-[15px]">✅ Pagamento enviado! Assim que o Asaas confirmar (normalmente em segundos), seu plano é ativado. Recarregue a página em instantes.</p>
       )}
@@ -51,7 +52,9 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
         </div>
       )}
       {ct && <p className="card mb-3 bg-accent-soft text-[15px]">🎁 <b>Teste grátis do {PLANS[ct.plan].name}</b> até {fmtBR(ct.chargeDate)}. A primeira cobrança de <b>{brl(ct.valueCents, "BRL")}</b> no cartão acontece nesse dia. Se não quiser continuar, cancele antes e não paga nada.</p>}
-      {inTrial && <p className="card mb-3 bg-accent-soft text-[15px]">🎁 Você está no teste grátis de 7 dias, com o Premium inteiro liberado e sem cartão. Depois dele, a conta volta para o Grátis (agenda, tarefas e compras) e seus dados continuam guardados. Assine agora e continue sem interrupção.</p>}
+      {mine === "FREE" && !inherited && !access.trial?.voucher && <VoucherForm initial={(sp.voucher ?? "").slice(0, 40)} />}
+      {inTrial && access.trial!.voucher && <p className="card mb-3 bg-accent-soft text-[15px]">🎟️ Seu voucher está ativo: o Premium inteiro liberado até <b>{fmtBR(access.trial!.endsAt.toLocaleDateString("en-CA", { timeZone: user.timezone }))}</b>, sem cartão. Depois disso a conta volta para o Grátis e seus dados continuam guardados. Se quiser continuar sem interrupção, é só assinar quando quiser.</p>}
+      {inTrial && !access.trial!.voucher && <p className="card mb-3 bg-accent-soft text-[15px]">🎁 Você está no teste grátis de 7 dias, com o Premium inteiro liberado e sem cartão. Depois dele, a conta volta para o Grátis (agenda, tarefas e compras) e seus dados continuam guardados. Assine agora e continue sem interrupção.</p>}
       {usage && (usage.spends + usage.fixed + usage.reminders) > 0 && (
         <div className="card mb-3 flex flex-col gap-2">
           <b className="font-display text-lg">{inTrial ? "O que a Nina já organizou pra você" : "Tudo isso continua guardado"}</b>
@@ -102,7 +105,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
               </div>
               {p !== "FREE" && <p className="-mt-2 text-[13px] text-ink-3">ou {brl(yearlyCents(p), "BRL")}/ano no Pix <b className="text-accent">(10% off)</b></p>}
               <ul className="flex flex-col gap-1 text-[15px] text-ink-2">{FEATURES[p].map((f) => <li key={f}>✓ {f}</li>)}</ul>
-              {current ? <span className="pill pill-ok w-fit">{inTrial && p === "FREE" ? "Depois do teste" : "Seu plano"}</span>
+              {current ? <span className="pill pill-ok w-fit">{inTrial && p === "FREE" ? (access.trial!.voucher ? "Depois do voucher" : "Depois do teste") : "Seu plano"}</span>
                 : p !== "FREE" && enabled && !(billing?.status === "ACTIVE" && billing.plan === p) && (
                   <CheckoutForm plan={p} label={canTrial ? `Testar ${PLANS[p].name} 7 dias grátis` : `Assinar ${PLANS[p].name}`} name={user.name} trialUntil={canTrial ? firstCharge : null}
                     monthly={brl(PLANS[p].priceCents, "BRL")} perDay={brl(Math.round(PLANS[p].priceCents / 30), "BRL")} yearly={brl(yearlyCents(p), "BRL")} yearlyPerMonth={brl(Math.round(yearlyCents(p) / 12), "BRL")} />

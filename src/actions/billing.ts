@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/session";
 import { cancelBilling, startCheckout } from "@/lib/billing";
 import { AppError } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
+import { redeemVoucher } from "@/lib/vouchers";
+import { fmtBR } from "@/lib/dates";
 
 export type CheckoutState = { error?: string } | undefined;
 
@@ -36,4 +38,20 @@ export async function cancelAction() {
   await cancelBilling(getDb(), user);
   revalidatePath("/", "layout");
   redirect("/planos?cancelada=1");
+}
+
+export type VoucherState = { error?: string; ok?: string } | undefined;
+
+export async function voucherAction(_prev: VoucherState, form: FormData): Promise<VoucherState> {
+  const user = await requireUser();
+  if (!rateLimit(`voucher:${user.id}`, 8, 10 * 60_000)) return { error: "Muitas tentativas. Espere alguns minutos." };
+  const code = String(form.get("code") ?? "").slice(0, 40);
+  try {
+    const r = await redeemVoucher(getDb(), user, code);
+    revalidatePath("/", "layout");
+    const until = fmtBR(r.until.toLocaleDateString("en-CA", { timeZone: user.timezone }));
+    return { ok: `Pronto! Voucher ativado: o Premium está liberado até ${until}, sem cartão. Aproveite! 🎉` };
+  } catch (e) {
+    return { error: e instanceof AppError ? e.publicMessage : "Não consegui ativar o voucher agora. Tente de novo." };
+  }
 }

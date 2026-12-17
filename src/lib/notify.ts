@@ -101,7 +101,7 @@ async function notifyUserInner(db: DB, user: User, nowDate: Date): Promise<numbe
   ]);
   const uniqueEvents = [...new Map(occ.map((o) => [o.event.id, o.event])).values()];
   const alerts = computeAlerts({ today, tz, events: uniqueEvents, bills, tasks: tks, shopping: shop, reminders: rems.filter((r) => !r.time), docs: exp.docs, warranties: exp.wars, invoices: await unpaidInvoicesDue(db, user.id, today, addDays(today, 3)), deadlines: await openDeadlines(db, user.id, addDays(today, 366)) });
-  if (user.plan === "FREE" && user.trialEndsAt) alerts.push(...trialAlerts(today, todayIn(tz, user.trialEndsAt), nowDate >= user.trialEndsAt, brl(PLANS.PREMIUM.priceCents, "BRL")));
+  if (user.plan === "FREE" && user.trialEndsAt) alerts.push(...trialAlerts(today, todayIn(tz, user.trialEndsAt), nowDate >= user.trialEndsAt, brl(PLANS.PREMIUM.priceCents, "BRL"), !!user.voucherCode));
   const pd = await pixDue(db, user, 3, today).catch(() => null);
   if (pd) alerts.push(...pixAlerts(today, { planName: PLANS[pd.plan].name, dueDate: pd.dueDate, daysLeft: pd.daysLeft, valueText: brl(pd.valueCents, "BRL"), yearly: pd.yearly }));
   const timedReminders = rems.filter((r) => r.date === today && r.time && !r.sentAt).map((r) => ({ id: r.id, text: r.text, time: r.time! }));
